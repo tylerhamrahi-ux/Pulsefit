@@ -1284,8 +1284,13 @@
                 await html5QrCode.start(
                     { facingMode: 'environment' },
                     {
-                        fps: 10,
-                        qrbox: { width: 240, height: 130 },
+                        fps: 15,
+                        videoConstraints: {
+                            facingMode: 'environment',
+                            width: { ideal: 1920 },
+                            height: { ideal: 1080 },
+                            focusMode: 'continuous'
+                        },
                         formatsToSupport: formats
                     },
                     async (decodedText) => {
