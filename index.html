@@ -699,7 +699,7 @@
                 <!-- Manual Barcode Lookup -->
                 <div class="flex gap-2">
                     <input id="manual-barcode-input" type="text" inputmode="numeric" placeholder="Type UPC / EAN barcode..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
-                    <button onclick="lookupBarcode(document.getElementById('manual-barcode-input').value)" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition">
+                    <button onclick="(document.getElementById('manual-barcode-input').value)" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition">
                         Lookup
                     </button>
                 </div>
@@ -1497,7 +1497,7 @@
                     stopCameraCleanly();
                     setScannerStatus(`Detected (${match.typeName.replace('ZBAR_', '')}): ${decoded}`, 'Barcode Found', true);
                     document.getElementById('manual-barcode-input').value = decoded;
-                    lookupBarcode(decoded);
+                    (decoded);
                 }
             } catch (err) {
                 // Ignore transient frame decode errors
@@ -1665,7 +1665,7 @@
         // ==========================================
         // OPEN FOOD FACTS API LOOKUP (UPC/EAN AUTO-RETRY)
         // ==========================================
-        const BARCODE_CACHE_KEY = 'pulsefit_barcode_cache_v1';
+        const BARCODE_CACHE_KEY = 'pulsefit_barcode_cache_v2';
         const barcodeMissCache = new Set();
 
         async function fetchOpenFoodFactsProduct(code) {
@@ -1681,7 +1681,7 @@
             if (/^\d{12}$/.test(code)) candidates.push('0' + code);
             else if (/^0\d{12}$/.test(code)) candidates.push(code.slice(1));
 
-            const fields = 'code,product_name,product_name_en,brands,nutriments,serving_size,serving_quantity,image_front_small_url';
+            const fields = 'code,product_name,product_name_en,brands,nutriments,serving_size,serving_quantity,image_front_small_url,labels_tags,labels,nova_group,additives_n,additives_tags';
 
             const fetchOne = async (c) => {
                 const controller = new AbortController();
@@ -1738,17 +1738,77 @@
                 }
 
                 if (product) {
-                    const n = product.nutriments || {};
-                    const prod = {
-                        name: product.product_name || 'Scanned Food Item',
-                        brand: product.brands || 'Open Food Facts',
-                        calories: Math.round(n['energy-kcal_serving'] || n['energy-kcal_100g'] || 0),
-                        protein: Math.round(n.proteins_serving || n.proteins_100g || 0),
-                        carbs: Math.round(n.carbohydrates_serving || n.carbohydrates_100g || 0),
-                        fat: Math.round(n.fat_serving || n.fat_100g || 0)
-                    };
-                    displayScannedProduct(prod);
-                    setScannerStatus(`Found: ${prod.name}`, 'Product Found', true);
+                const n = product.nutriments || {};
+                const prod = {
+                    name: product.product_name || product.product_name_en || 'Scanned Food Item',
+                    brand: product.brands || 'Open Food Facts',
+                    calories: Math.round(n['energy-kcal_serving'] || n['energy-kcal_100g'] || 0),
+                    protein: Math.round(n.proteins_serving || n.proteins_100g || 0),
+                    carbs: Math.round(n.carbohydrates_serving || n.carbohydrates_100g || 0),
+                    fat: Math.round(n.fat_serving || n.fat_100g || 0)
+                };
+                displayScannedProduct(prod);
+
+                // Organic & Natural / Processing analysis
+                const labelTags = Array.isArray(product.labels_tags)
+                    ? product.labels_tags.map(t => String(t).toLowerCase())
+                    : [];
+                const labelStr = String(product.labels || '').toLowerCase();
+                const isOrganic =
+                    labelTags.some(t => t.includes('organic') || t.includes('bio') || t.includes('usda-organic')) ||
+                    /\b(organic|usda organic|certified organic)\b/.test(labelStr);
+
+                const nova = Number(product.nova_group) || 0;
+                const additives =
+                    typeof product.additives_n === 'number'
+                        ? product.additives_n
+                        : (Array.isArray(product.additives_tags) ? product.additives_tags.length : null);
+
+                const badges = [];
+                if (isOrganic) {
+                    badges.push('<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Organic</span>');
+                } else {
+                    badges.push('<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-700/60 text-slate-300 border border-slate-600/50">Not Listed Organic</span>');
+                }
+
+                if (nova === 1 || nova === 2) {
+                    const txt = !additives ? 'Natural / Whole Food' : 'Minimally Processed';
+                    badges.push(`<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${txt}</span>`);
+                } else if (nova === 3) {
+                    badges.push('<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">Moderately Processed</span>');
+                } else if (nova === 4) {
+                    badges.push('<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">Ultra-Processed</span>');
+                } else if (additives === 0) {
+                    badges.push('<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">No Additives Listed</span>');
+                } else {
+                    badges.push('<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-700/60 text-slate-300 border border-slate-600/50">Processing: Unknown</span>');
+                }
+
+                if (additives !== null && additives > 0) {
+                    badges.push(`<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">${additives} Additive${additives === 1 ? '' : 's'}</span>`);
+                }
+
+                let badgeBox = document.getElementById('pf-quality-badges');
+                if (!badgeBox) {
+                    const matches = Array.from(document.querySelectorAll('h3, h4, p, div, span')).filter(
+                        el => el.children.length === 0 && el.textContent.trim() === prod.name
+                    );
+                    const anchor = matches[matches.length - 1];
+                    if (anchor && anchor.parentElement) {
+                        badgeBox = document.createElement('div');
+                        badgeBox.id = 'pf-quality-badges';
+                        badgeBox.className = 'flex flex-wrap gap-1.5 mt-2';
+                        const style = window.getComputedStyle(anchor.parentElement);
+                        if (style.display.includes('flex') && style.flexDirection === 'row') {
+                            anchor.parentElement.insertAdjacentElement('afterend', badgeBox);
+                        } else {
+                            anchor.parentElement.appendChild(badgeBox);
+                        }
+                    }
+                }
+                if (badgeBox) badgeBox.innerHTML = badges.join('');
+
+                setScannerStatus(`Found: ${prod.name}`, 'Product Found', true);
                 } else {
                     setScannerStatus(`Barcode ${cleaned} not found in Open Food Facts.`, 'Not in Database', true);
                     showToast('Product not found. Try manual food entry.', 'warning');
