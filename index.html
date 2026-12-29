@@ -1665,12 +1665,57 @@
         // ==========================================
         // OPEN FOOD FACTS API LOOKUP (UPC/EAN AUTO-RETRY)
         // ==========================================
+        const BARCODE_CACHE_KEY = 'pulsefit_barcode_cache_v1';
+        const barcodeMissCache = new Set();
+
         async function fetchOpenFoodFactsProduct(code) {
-            const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(code)}.json`);
-            if (!res.ok) return null;
-            const data = await res.json();
-            if (data && data.status === 1 && data.product) return data.product;
-            return null;
+            if (barcodeMissCache.has(code)) return null;
+
+            // 1. Check local cache first (instant repeat scans)
+            let cache = {};
+            try { cache = JSON.parse(localStorage.getItem(BARCODE_CACHE_KEY) || '{}'); } catch (e) {}
+            if (cache[code]) return cache[code];
+
+            // 2. Check 12-digit and 13-digit formats at the same time
+            const candidates = [code];
+            if (/^\d{12}$/.test(code)) candidates.push('0' + code);
+            else if (/^0\d{12}$/.test(code)) candidates.push(code.slice(1));
+
+            const fields = 'code,product_name,product_name_en,brands,nutriments,serving_size,serving_quantity,image_front_small_url';
+
+            const fetchOne = async (c) => {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 8000);
+                try {
+                    const res = await fetch(
+                        `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(c)}.json?fields=${fields}`,
+                        { signal: controller.signal }
+                    );
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const data = await res.json();
+                    if (data && data.status === 1 && data.product) return data.product;
+                    throw new Error('Not found');
+                } finally {
+                    clearTimeout(timer);
+                }
+            };
+
+            try {
+                // First format to respond wins
+                const product = await Promise.any(candidates.map(fetchOne));
+                try {
+                    cache[code] = product;
+                    const keys = Object.keys(cache);
+                    if (keys.length > 100) delete cache[keys[0]];
+                    localStorage.setItem(BARCODE_CACHE_KEY, JSON.stringify(cache));
+                } catch (e) {}
+                return product;
+            } catch (e) {
+                // Skip duplicate sequential retry in lookupBarcode
+                candidates.forEach(c => barcodeMissCache.add(c));
+                setTimeout(() => candidates.forEach(c => barcodeMissCache.delete(c)), 15000);
+                return null;
+            }
         }
 
         async function lookupBarcode(code) {
