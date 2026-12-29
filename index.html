@@ -18,8 +18,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Lucide Icons CDN -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- Quagga2 CDN (Optimized 1D Grocery Barcode Scanner for iOS Safari) -->
-    <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.8.4/dist/quagga.min.js"></script>
+    <!-- ZBar WebAssembly Barcode Scanner CDN (Compiled C Engine for iOS Safari) -->
+    <script src="https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.9.15/dist/index.js"></script>
 
     <script>
         tailwind.config = {
@@ -64,22 +64,12 @@
         .ring-transition {
             transition: stroke-dashoffset 0.5s ease-out;
         }
-        /* Quagga2 Viewport Styling for iOS Safari */
-        #scanner-viewport {
-            position: relative;
-            overflow: hidden;
+        @keyframes scanLine {
+            0%, 100% { transform: translateY(-28px); opacity: 0.45; }
+            50% { transform: translateY(28px); opacity: 1; }
         }
-        #scanner-viewport video,
-        #scanner-viewport canvas.drawingBuffer {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100% !important;
-            height: 100% !important;
-            object-fit: cover !important;
-        }
-        #scanner-viewport canvas.drawingBuffer {
-            pointer-events: none;
+        .animate-scan-line {
+            animation: scanLine 2.1s ease-in-out infinite;
         }
     </style>
 </head>
@@ -236,7 +226,7 @@
                         </div>
                         <span class="text-[11px] font-medium text-slate-200">Scan Food</span>
                     </button>
-                    <button onclick="openManualFoodModal()" class="glass-card rounded-2xl p-3 flex flex-col items-center gap-1.5 hover:bg-slate-800/80 transition active:scale-95">
+                    <button onclick="switchTab('food'); setTimeout(() => document.getElementById('mf-name')?.focus(), 120);" class="glass-card rounded-2xl p-3 flex flex-col items-center gap-1.5 hover:bg-slate-800/80 transition active:scale-95">
                         <div class="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
                             <i data-lucide="utensils" class="w-4 h-4"></i>
                         </div>
@@ -252,11 +242,11 @@
                         <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
                             <i data-lucide="heart-pulse" class="w-4 h-4"></i>
                         </div>
-                        <span class="text-[11px] font-medium text-emerald-300">Paste Health</span>
+                        <span class="text-[11px] font-medium text-emerald-300">Health Sync</span>
                     </button>
                 </div>
 
-                <!-- Active Fasting Status Mini-Card -->
+                <!-- Active Fasting Status Widget -->
                 <div class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
@@ -286,7 +276,7 @@
                     <div class="flex items-center justify-between">
                         <div>
                             <h2 class="text-base font-bold text-white">Food & Macros</h2>
-                            <p class="text-xs text-slate-400">Scan grocery barcodes or log meals</p>
+                            <p class="text-xs text-slate-400">ZBar WASM scanner + manual logging</p>
                         </div>
                         <div class="text-right">
                             <p id="nut-total-cal" class="text-lg font-extrabold text-white">0 kcal</p>
@@ -309,16 +299,38 @@
                     </div>
                 </div>
 
-                <!-- Action Buttons -->
-                <div class="grid grid-cols-2 gap-2.5">
-                    <button onclick="openScannerModal()" class="py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2 transition active:scale-95">
-                        <i data-lucide="scan-barcode" class="w-4 h-4"></i>
-                        Scan Barcode
-                    </button>
-                    <button onclick="openManualFoodModal()" class="py-3 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition active:scale-95">
-                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                        Add Food
-                    </button>
+                <!-- Primary CTA: Scan Barcode -->
+                <button onclick="openScannerModal()" class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-sm font-extrabold shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                    <i data-lucide="scan-barcode" class="w-5 h-5"></i>
+                    Scan Barcode (ZBar WASM)
+                </button>
+
+                <!-- Inline Manual Food Entry Form -->
+                <div class="glass-card rounded-2xl p-4 space-y-3">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                        <i data-lucide="plus-circle" class="w-4 h-4 text-indigo-400"></i>
+                        Log Food Manually
+                    </h3>
+                    <form id="manual-food-form" onsubmit="addManualFood(event)" class="space-y-2.5">
+                        <input id="mf-name" type="text" required placeholder="Food name (e.g. Grilled Chicken Bowl)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                        <div class="grid grid-cols-2 gap-2">
+                            <select id="mf-type" class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500">
+                                <option value="Breakfast">Breakfast</option>
+                                <option value="Lunch">Lunch</option>
+                                <option value="Dinner">Dinner</option>
+                                <option value="Snack">Snack</option>
+                            </select>
+                            <input id="mf-cal" type="number" required min="0" placeholder="Calories (kcal)" class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <input id="mf-p" type="number" required min="0" placeholder="Protein (g)" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                            <input id="mf-c" type="number" required min="0" placeholder="Carbs (g)" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                            <input id="mf-f" type="number" required min="0" placeholder="Fat (g)" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500">
+                        </div>
+                        <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition active:scale-[0.98]">
+                            Add to Today's Log
+                        </button>
+                    </form>
                 </div>
 
                 <!-- Logged Meals List -->
@@ -434,7 +446,7 @@
                 <div class="glass-card rounded-3xl p-5 space-y-5 text-center">
                     <div class="flex items-center justify-between">
                         <span id="fast-protocol-label" class="text-xs font-bold text-indigo-300 bg-indigo-500/15 px-3 py-1 rounded-full border border-indigo-500/30">16:8 Protocol</span>
-                        <span id="fast-stage-badge" class="text-xs font-bold text-slate-300 bg-slate-800 px-3 py-1 rounded-full">Fed State</span>
+                        <span id="fast-stage-badge" class="text-xs font-bold text-slate-300 bg-slate-800 px-3 py-1 rounded-full">Fed</span>
                     </div>
 
                     <!-- Circular SVG Fasting Timer -->
@@ -478,7 +490,7 @@
                             Start Fast
                         </button>
                         <div id="fast-adjust-row" class="hidden flex items-center justify-center gap-2 pt-1">
-                            <label for="fast-start-input" class="text-[11px] text-slate-400">Started:</label>
+                            <label for="fast-start-input" class="text-[11px] text-slate-400">Edit Start:</label>
                             <input id="fast-start-input" type="datetime-local" onchange="adjustFastStartTime(this.value)" class="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-[11px] text-slate-200 focus:outline-none focus:border-indigo-500">
                         </div>
                     </div>
@@ -551,7 +563,7 @@
                             <input id="prof-equipment" type="text" placeholder="e.g. Full Gym, Dumbbells at home, Bodyweight" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
                         </div>
                         <div>
-                            <label class="text-[10px] text-slate-400 font-semibold block mb-1">Dietary Preferences</label>
+                            <label class="text-[10px] text-slate-400 font-semibold block mb-1">Diet Preference</label>
                             <input id="prof-diet" type="text" placeholder="e.g. High protein, dairy-free, Mediterranean" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
                         </div>
                         <div>
@@ -575,10 +587,10 @@
 
                 <!-- Starter Prompt Chips -->
                 <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                    <button onclick="sendStarterPrompt('Analyze my macros today and tell me what to adjust for my goal.')" class="shrink-0 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-200 transition">Analyze my macros today</button>
-                    <button onclick="sendStarterPrompt('Build a tailored workout for my available equipment and experience level.')" class="shrink-0 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-200 transition">Build a workout for my equipment</button>
+                    <button onclick="sendStarterPrompt('Build my workout split based on my profile, goal, and available equipment.')" class="shrink-0 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-200 transition">Build my workout split</button>
+                    <button onclick="sendStarterPrompt('Analyze today\'s macros and tell me what to adjust for my goal.')" class="shrink-0 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-200 transition">Analyze today's macros</button>
                     <button onclick="sendStarterPrompt('How should I optimize my fasting window around my workouts?')" class="shrink-0 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-200 transition">Optimize my fasting window</button>
-                    <button onclick="sendStarterPrompt('Give me 3 high-protein dinner ideas that fit my remaining calories and macros.')" class="shrink-0 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-200 transition">High-protein dinner ideas</button>
+                    <button onclick="sendStarterPrompt('Give me 3 pre-workout snack ideas that fit my remaining macros and diet preference.')" class="shrink-0 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-200 transition">Pre-workout snack ideas</button>
                 </div>
 
                 <!-- Chat History -->
@@ -624,7 +636,7 @@
     </div>
 
     <!-- ========================================== -->
-    <!-- MODAL: QUAGGA2 BARCODE SCANNER             -->
+    <!-- MODAL: ZBAR WEBASSEMBLY BARCODE SCANNER    -->
     <!-- ========================================== -->
     <div id="scanner-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 backdrop-blur-md p-4">
         <div class="w-full max-w-md glass-card rounded-3xl overflow-hidden border border-slate-700/80 shadow-2xl max-h-[92vh] overflow-y-auto no-scrollbar">
@@ -632,43 +644,55 @@
             <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <i data-lucide="scan-barcode" class="w-5 h-5 text-indigo-400"></i>
-                    <h3 class="text-sm font-bold text-white">Barcode Food Scanner</h3>
+                    <div>
+                        <h3 class="text-sm font-bold text-white leading-tight">Barcode Food Scanner</h3>
+                        <span id="zbar-engine-badge" class="text-[10px] font-semibold text-emerald-400">ZBar WASM Engine Ready</span>
+                    </div>
                 </div>
-                <button onclick="closeScannerModal()" class="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
+                <div class="flex items-center gap-1.5">
+                    <button id="torch-toggle-btn" onclick="toggleCameraTorch()" aria-label="Toggle Flashlight" class="hidden p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 transition">
+                        <i data-lucide="flashlight" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="closeScannerModal()" aria-label="Close Scanner" class="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
             </div>
 
             <!-- Body -->
             <div class="p-4 space-y-3.5">
-                <!-- Quagga2 Live Camera Viewport -->
-                <div id="scanner-viewport" class="w-full h-56 bg-slate-900 rounded-2xl border border-slate-700 flex items-center justify-center">
-                    <!-- Placeholder / Overlay -->
-                    <div id="scanner-placeholder" class="relative z-10 flex flex-col items-center justify-center text-center p-4 bg-slate-900/90 w-full h-full">
+                <!-- Live Camera Viewport -->
+                <div id="scanner-viewport" class="relative w-full h-56 bg-slate-900 rounded-2xl overflow-hidden border border-slate-700 flex items-center justify-center">
+                    <video id="scanner-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                    <canvas id="scanner-overlay" class="absolute inset-0 w-full h-full pointer-events-none z-20"></canvas>
+
+                    <!-- Viewfinder Guide -->
+                    <div id="scanner-guide" class="hidden pointer-events-none absolute inset-x-7 top-1/2 -translate-y-1/2 h-24 border-2 border-indigo-400/70 rounded-xl z-10 flex items-center justify-center overflow-hidden">
+                        <div class="w-full h-0.5 bg-emerald-400/90 shadow-[0_0_10px_rgba(52,211,153,0.95)] animate-scan-line"></div>
+                    </div>
+
+                    <!-- Placeholder Overlay -->
+                    <div id="scanner-placeholder" class="absolute inset-0 z-30 flex flex-col items-center justify-center text-center p-4 bg-slate-900/92">
                         <i data-lucide="camera" class="w-9 h-9 text-slate-500 mb-2"></i>
                         <p class="text-xs text-slate-200 font-semibold">Starting Rear Camera...</p>
-                        <p class="text-[11px] text-slate-400 mt-1">Align barcode horizontally or tap Scan from Photo below</p>
-                    </div>
-                    <!-- Horizontal Guide Line (visible while scanning) -->
-                    <div id="scanner-guide" class="hidden pointer-events-none absolute inset-x-6 top-1/2 -translate-y-1/2 h-24 border-2 border-indigo-400/60 rounded-xl z-20 flex items-center justify-center">
-                        <div class="w-full h-0.5 bg-rose-500/80 shadow-[0_0_8px_rgba(244,63,94,0.9)]"></div>
+                        <p class="text-[11px] text-slate-400 mt-1">Point at any food barcode or tap Scan from Photo below</p>
                     </div>
                 </div>
 
                 <!-- Live Status Banner -->
                 <div id="scanner-status" class="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px] text-slate-300 flex items-center justify-between gap-2">
-                    <span id="scanner-status-text">Initializing Quagga2 1D barcode scanner...</span>
+                    <span id="scanner-status-text">Initializing ZBar WebAssembly scanner...</span>
                     <button id="retry-live-btn" onclick="startLiveScanner()" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold">
                         Retry Live
                     </button>
                 </div>
 
-                <!-- Prominent Scan from Photo Button -->
+                <!-- Smart 4-Pass Scan from Photo Button -->
                 <div>
                     <input id="barcode-photo-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleBarcodePhotoUpload(event)">
                     <button onclick="triggerPhotoScan()" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-500/20 flex items-center justify-center gap-2 transition active:scale-[0.98]">
                         <i data-lucide="camera" class="w-4 h-4"></i>
-                        Scan from Photo (Best for Close-Up Labels)
+                        Scan from Photo (4-Pass ZBar Engine)
                     </button>
                 </div>
 
@@ -715,62 +739,10 @@
                         </div>
                     </div>
                     <button onclick="addScannedProductToLog()" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition">
-                        Add to Daily Log
+                        Add to Today's Log
                     </button>
                 </div>
             </div>
-        </div>
-    </div>
-
-    <!-- ========================================== -->
-    <!-- MODAL: MANUAL FOOD ENTRY                   -->
-    <!-- ========================================== -->
-    <div id="manual-food-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
-        <div class="w-full max-w-sm glass-card rounded-3xl p-5 border border-slate-700/80 space-y-4">
-            <div class="flex items-center justify-between">
-                <h3 class="text-base font-bold text-white">Log Food Manually</h3>
-                <button onclick="closeManualFoodModal()" class="p-1.5 rounded-xl bg-slate-800 text-slate-300">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
-            </div>
-            <form id="manual-food-form" onsubmit="addManualFood(event)" class="space-y-3">
-                <div>
-                    <label class="text-[11px] text-slate-400 font-medium block mb-1">Food Name</label>
-                    <input id="mf-name" type="text" required placeholder="e.g. Grilled Chicken Bowl" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
-                </div>
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div>
-                        <label class="text-[11px] text-slate-400 font-medium block mb-1">Meal Type</label>
-                        <select id="mf-type" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
-                            <option value="Breakfast">Breakfast</option>
-                            <option value="Lunch">Lunch</option>
-                            <option value="Dinner">Dinner</option>
-                            <option value="Snack">Snack</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="text-[11px] text-indigo-400 font-medium block mb-1">Calories</label>
-                        <input id="mf-cal" type="number" required min="0" placeholder="450" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
-                    </div>
-                </div>
-                <div class="grid grid-cols-3 gap-2">
-                    <div>
-                        <label class="text-[11px] text-emerald-400 font-medium block mb-1">Protein (g)</label>
-                        <input id="mf-p" type="number" required min="0" value="0" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
-                    </div>
-                    <div>
-                        <label class="text-[11px] text-amber-400 font-medium block mb-1">Carbs (g)</label>
-                        <input id="mf-c" type="number" required min="0" value="0" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
-                    </div>
-                    <div>
-                        <label class="text-[11px] text-rose-400 font-medium block mb-1">Fat (g)</label>
-                        <input id="mf-f" type="number" required min="0" value="0" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
-                    </div>
-                </div>
-                <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition">
-                    Add to Nutrition Log
-                </button>
-            </form>
         </div>
     </div>
 
@@ -801,7 +773,7 @@
                         Apply
                     </button>
                 </div>
-                <p class="text-[10px] text-slate-400">Expected Shortcut format: <span class="text-slate-200 font-mono">Steps: 8420 | Active Cal: 512</span></p>
+                <p class="text-[10px] text-slate-400">Expected format: <span class="text-slate-200 font-mono">Steps: 8420 | Active Cal: 512</span></p>
             </div>
 
             <!-- Manual Metrics Override -->
@@ -861,9 +833,9 @@
             </div>
 
             <div class="pt-2 border-t border-slate-800 space-y-1.5">
-                <label class="text-[11px] text-slate-300 font-semibold block">Optional Gemini API Key (for GitHub Pages AI Coach)</label>
+                <label class="text-[11px] text-slate-300 font-semibold block">Optional Gemini API Key (gemini-2.5-flash)</label>
                 <input id="set-api-key" type="password" placeholder="AIza..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500">
-                <p class="text-[10px] text-slate-500">Stored locally on your device. Leave blank to use built-in personalized coaching.</p>
+                <p class="text-[10px] text-slate-500">Saved locally on your device. Leave blank to use the built-in personalized local coaching engine.</p>
             </div>
 
             <button onclick="saveSettings()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition">
@@ -895,7 +867,7 @@
     <!-- APPLICATION JAVASCRIPT                     -->
     <!-- ========================================== -->
     <script>
-        const STORAGE_KEY = 'pulsefit_quagga_v4_state';
+        const STORAGE_KEY = 'pulsefit_zbar_v5_state';
 
         const DEFAULT_STATE = {
             goals: { calories: 2200, protein: 165, carbs: 220, fat: 70 },
@@ -940,11 +912,24 @@
         };
 
         let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
-        let isQuaggaRunning = false;
-        let lastDetectedCode = null;
-        let consecutiveMatchCount = 0;
         let lastScannedProduct = null;
         let fastingTicker = null;
+
+        // ZBar Live Scanner State
+        let activeMediaStream = null;
+        let activeVideoTrack = null;
+        let isTorchOn = false;
+        let isScanningLoopActive = false;
+        let scanRafId = null;
+        let lastScanTimestamp = 0;
+        let isFrameDecoding = false;
+        const offscreenCanvas = document.createElement('canvas');
+        const offscreenCtx = offscreenCanvas.getContext('2d', { willReadFrequently: true });
+
+        const VALID_BARCODE_TYPES = new Set([
+            'ZBAR_EAN13', 'ZBAR_EAN8', 'ZBAR_UPCA', 'ZBAR_UPCE',
+            'ZBAR_CODE128', 'ZBAR_CODE39', 'ZBAR_I25', 'ZBAR_ISBN10', 'ZBAR_ISBN13', 'ZBAR_CODABAR'
+        ]);
 
         // ==========================================
         // 1. PERSISTENCE & UTILITIES
@@ -1080,7 +1065,7 @@
 
             const list = document.getElementById('meals-list');
             if (state.meals.length === 0) {
-                list.innerHTML = `<div class="glass-card rounded-2xl p-6 text-center text-xs text-slate-400">No meals logged yet today. Scan a barcode or tap Add Food!</div>`;
+                list.innerHTML = `<div class="glass-card rounded-2xl p-6 text-center text-xs text-slate-400">No meals logged yet today. Scan a barcode or log a meal above!</div>`;
                 return;
             }
 
@@ -1172,7 +1157,7 @@
                 document.getElementById('fast-elapsed-display').textContent = '00:00:00';
                 document.getElementById('fast-percent-display').textContent = `0% of ${f.goalHours}h`;
                 document.getElementById('fast-remaining-display').textContent = `${f.goalHours}h 0m remaining`;
-                document.getElementById('fast-stage-badge').textContent = 'Fed State';
+                document.getElementById('fast-stage-badge').textContent = 'Fed';
                 document.getElementById('fast-ring-progress').style.strokeDashoffset = '427.26';
 
                 document.getElementById('dash-fast-stage').textContent = 'Inactive';
@@ -1196,7 +1181,7 @@
         }
 
         function getMetabolicStage(hours) {
-            if (hours < 4) return 'Fed State';
+            if (hours < 4) return 'Fed';
             if (hours < 12) return 'Post-Absorptive';
             if (hours < 16) return 'Fat Burning';
             if (hours < 24) return 'Ketosis';
@@ -1282,18 +1267,6 @@
         // ==========================================
         // 4. NUTRITION & MANUAL FOOD
         // ==========================================
-        function openManualFoodModal() {
-            const modal = document.getElementById('manual-food-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeManualFoodModal() {
-            const modal = document.getElementById('manual-food-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
         function addManualFood(e) {
             e.preventDefault();
             const meal = {
@@ -1309,7 +1282,6 @@
             saveState();
             renderAll();
             document.getElementById('manual-food-form').reset();
-            closeManualFoodModal();
             showToast(`Added ${meal.name} (${meal.calories} kcal)`, 'success');
         }
 
@@ -1321,13 +1293,53 @@
         }
 
         // ==========================================
-        // 5. QUAGGA2 BARCODE SCANNER (LIVE + 3-PASS PHOTO)
+        // 5. ZBAR WEBASSEMBLY BARCODE SCANNER
         // ==========================================
-        function setScannerStatus(text, showRetry = false) {
+        function setScannerStatus(text, badgeText = null, showRetry = false) {
             const statusEl = document.getElementById('scanner-status-text');
+            const badgeEl = document.getElementById('zbar-engine-badge');
             const retryBtn = document.getElementById('retry-live-btn');
             if (statusEl) statusEl.textContent = text;
+            if (badgeText && badgeEl) badgeEl.textContent = badgeText;
             if (retryBtn) retryBtn.classList.toggle('hidden', !showRetry);
+        }
+
+        function clearOverlayCanvas() {
+            const overlay = document.getElementById('scanner-overlay');
+            if (!overlay) return;
+            const ctx = overlay.getContext('2d');
+            ctx.clearRect(0, 0, overlay.width, overlay.height);
+        }
+
+        function drawDetectionPolygon(points, srcWidth, srcHeight) {
+            const overlay = document.getElementById('scanner-overlay');
+            const video = document.getElementById('scanner-video');
+            if (!overlay || !video || !points || points.length < 2) return;
+
+            const rect = overlay.getBoundingClientRect();
+            overlay.width = rect.width || 360;
+            overlay.height = rect.height || 224;
+            const ctx = overlay.getContext('2d');
+            ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+            // Map source canvas coordinates to object-cover video viewport
+            const scale = Math.max(overlay.width / srcWidth, overlay.height / srcHeight);
+            const offsetX = (overlay.width - srcWidth * scale) / 2;
+            const offsetY = (overlay.height - srcHeight * scale) / 2;
+
+            ctx.beginPath();
+            points.forEach((pt, idx) => {
+                const x = pt.x * scale + offsetX;
+                const y = pt.y * scale + offsetY;
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.closePath();
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#10b981';
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+            ctx.fill();
+            ctx.stroke();
         }
 
         function openScannerModal() {
@@ -1337,166 +1349,194 @@
             document.getElementById('scan-result-card').classList.add('hidden');
             document.getElementById('manual-barcode-input').value = '';
             lastScannedProduct = null;
+            clearOverlayCanvas();
             startLiveScanner();
         }
 
-        function stopQuaggaCleanly() {
-            if (window.Quagga) {
-                try {
-                    Quagga.offDetected(onQuaggaDetected);
-                } catch (e) {}
-                if (isQuaggaRunning) {
-                    try {
-                        Quagga.stop();
-                    } catch (e) {}
-                    isQuaggaRunning = false;
-                }
+        function stopCameraCleanly() {
+            isScanningLoopActive = false;
+            if (scanRafId) {
+                cancelAnimationFrame(scanRafId);
+                scanRafId = null;
             }
-            const viewport = document.getElementById('scanner-viewport');
-            if (viewport) {
-                viewport.querySelectorAll('video, canvas.drawingBuffer').forEach(el => el.remove());
+            if (activeMediaStream) {
+                activeMediaStream.getTracks().forEach(track => {
+                    try { track.stop(); } catch (e) {}
+                });
+                activeMediaStream = null;
+            }
+            activeVideoTrack = null;
+            isTorchOn = false;
+
+            const video = document.getElementById('scanner-video');
+            if (video) {
+                video.pause();
+                video.srcObject = null;
+            }
+            const torchBtn = document.getElementById('torch-toggle-btn');
+            if (torchBtn) {
+                torchBtn.classList.add('hidden');
+                torchBtn.classList.remove('bg-amber-500/20', 'border-amber-400');
             }
             const guide = document.getElementById('scanner-guide');
             if (guide) guide.classList.add('hidden');
-            lastDetectedCode = null;
-            consecutiveMatchCount = 0;
         }
 
         function closeScannerModal() {
-            stopQuaggaCleanly();
+            stopCameraCleanly();
+            clearOverlayCanvas();
             const modal = document.getElementById('scanner-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
         }
 
-        function startLiveScanner() {
-            stopQuaggaCleanly();
-            const viewport = document.getElementById('scanner-viewport');
+        async function toggleCameraTorch() {
+            if (!activeVideoTrack) return;
+            try {
+                isTorchOn = !isTorchOn;
+                await activeVideoTrack.applyConstraints({ advanced: [{ torch: isTorchOn }] });
+                const btn = document.getElementById('torch-toggle-btn');
+                if (btn) {
+                    btn.classList.toggle('bg-amber-500/20', isTorchOn);
+                    btn.classList.toggle('border-amber-400', isTorchOn);
+                }
+            } catch (err) {
+                showToast('Flashlight toggle not supported on this camera.', 'warning');
+            }
+        }
+
+        async function startLiveScanner() {
+            stopCameraCleanly();
+            clearOverlayCanvas();
+
+            const video = document.getElementById('scanner-video');
             const placeholder = document.getElementById('scanner-placeholder');
             const guide = document.getElementById('scanner-guide');
 
             if (placeholder) placeholder.classList.remove('hidden');
-            setScannerStatus('Starting rear camera for 1D grocery barcodes...', false);
+            setScannerStatus('Starting rear camera...', 'ZBar WASM Engine Ready', false);
 
-            if (!window.Quagga) {
-                setScannerStatus('Quagga2 library failed to load. Use manual lookup or refresh.', true);
+            if (!window.zbarWasm || typeof window.zbarWasm.scanImageData !== 'function') {
+                setScannerStatus('ZBar WASM failed to load. Check internet connection or use manual entry.', 'Engine Unavailable', true);
                 return;
             }
 
-            Quagga.init({
-                inputStream: {
-                    name: 'Live',
-                    type: 'LiveStream',
-                    target: viewport,
-                    constraints: {
-                        facingMode: 'environment',
-                        width: { min: 640, ideal: 1280 },
-                        height: { min: 480, ideal: 720 }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                setScannerStatus('Live camera requires HTTPS. Use Scan from Photo or manual entry.', 'Camera Unavailable', true);
+                return;
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: { ideal: 'environment' },
+                        width: { ideal: 1920 },
+                        height: { ideal: 1080 }
+                    },
+                    audio: false
+                });
+
+                activeMediaStream = stream;
+                activeVideoTrack = stream.getVideoTracks()[0] || null;
+
+                // Show Torch button if supported by hardware track
+                if (activeVideoTrack && typeof activeVideoTrack.getCapabilities === 'function') {
+                    const caps = activeVideoTrack.getCapabilities();
+                    if (caps && caps.torch) {
+                        document.getElementById('torch-toggle-btn')?.classList.remove('hidden');
                     }
-                },
-                locator: {
-                    patchSize: 'medium',
-                    halfSample: true
-                },
-                numOfWorkers: 0,
-                frequency: 10,
-                decoder: {
-                    readers: ['upc_reader', 'upc_e_reader', 'ean_reader', 'ean_8_reader']
-                },
-                locate: true
-            }, function (err) {
-                if (err) {
-                    console.warn('Quagga init error:', err);
-                    setScannerStatus('Camera unavailable. Use "Scan from Photo" or type barcode.', true);
-                    return;
                 }
 
-                // Ensure iOS Safari plays video inline without fullscreen
-                const videoEl = viewport.querySelector('video');
-                if (videoEl) {
-                    videoEl.setAttribute('playsinline', 'true');
-                    videoEl.setAttribute('autoplay', 'true');
-                    videoEl.setAttribute('muted', 'true');
-                    videoEl.muted = true;
-                }
+                video.srcObject = stream;
+                video.setAttribute('playsinline', 'true');
+                video.muted = true;
+                await video.play();
 
                 if (placeholder) placeholder.classList.add('hidden');
                 if (guide) guide.classList.remove('hidden');
+                setScannerStatus('Scanning live video for barcodes...', 'Scanning...', false);
 
-                Quagga.onDetected(onQuaggaDetected);
-                Quagga.start();
-                isQuaggaRunning = true;
-                setScannerStatus('Live camera active — hold barcode horizontally inside the box.', false);
-            });
+                isScanningLoopActive = true;
+                lastScanTimestamp = 0;
+                scanRafId = requestAnimationFrame(liveScanTick);
+            } catch (err) {
+                console.warn('Camera start error:', err);
+                setScannerStatus('Camera access denied or unavailable. Use "Scan from Photo" below.', 'Camera Blocked', true);
+            }
         }
 
-        function onQuaggaDetected(result) {
-            const codeResult = result && result.codeResult;
-            if (!codeResult || !codeResult.code) return;
+        async function liveScanTick(timestamp) {
+            if (!isScanningLoopActive) return;
+            scanRafId = requestAnimationFrame(liveScanTick);
 
-            // Check average error rate across decoded bars to filter false positives
-            if (Array.isArray(codeResult.decodedCodes)) {
-                const errors = codeResult.decodedCodes
-                    .map(c => c.error)
-                    .filter(e => typeof e === 'number' && !isNaN(e));
-                if (errors.length > 0) {
-                    const avgError = errors.reduce((a, b) => a + b, 0) / errors.length;
-                    if (avgError >= 0.25) return;
+            if (isFrameDecoding || timestamp - lastScanTimestamp < 120) return;
+
+            const video = document.getElementById('scanner-video');
+            if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+
+            lastScanTimestamp = timestamp;
+            isFrameDecoding = true;
+
+            try {
+                const maxW = 1000;
+                const scale = video.videoWidth > maxW ? (maxW / video.videoWidth) : 1;
+                const targetW = Math.round(video.videoWidth * scale);
+                const targetH = Math.round(video.videoHeight * scale);
+
+                offscreenCanvas.width = targetW;
+                offscreenCanvas.height = targetH;
+                offscreenCtx.drawImage(video, 0, 0, targetW, targetH);
+
+                const imageData = offscreenCtx.getImageData(0, 0, targetW, targetH);
+                const symbols = await window.zbarWasm.scanImageData(imageData);
+
+                const match = pickValidBarcodeSymbol(symbols);
+                if (match) {
+                    const decoded = match.decode().trim();
+                    drawDetectionPolygon(match.points, targetW, targetH);
+                    stopCameraCleanly();
+                    setScannerStatus(`Detected (${match.typeName.replace('ZBAR_', '')}): ${decoded}`, 'Barcode Found', true);
+                    document.getElementById('manual-barcode-input').value = decoded;
+                    lookupBarcode(decoded);
+                }
+            } catch (err) {
+                // Ignore transient frame decode errors
+            } finally {
+                isFrameDecoding = false;
+            }
+        }
+
+        function pickValidBarcodeSymbol(symbols) {
+            if (!Array.isArray(symbols) || symbols.length === 0) return null;
+            for (const sym of symbols) {
+                const typeName = sym.typeName || '';
+                const text = typeof sym.decode === 'function' ? sym.decode().trim() : '';
+                if (text.length >= 6 && (VALID_BARCODE_TYPES.has(typeName) || /^\d{8,14}$/.test(text))) {
+                    return sym;
                 }
             }
-
-            const code = codeResult.code.trim();
-            if (code.length < 7) return;
-
-            // Multi-frame consensus: require 2 consecutive matching reads
-            if (code === lastDetectedCode) {
-                consecutiveMatchCount += 1;
-            } else {
-                lastDetectedCode = code;
-                consecutiveMatchCount = 1;
-            }
-
-            if (consecutiveMatchCount >= 2) {
-                stopQuaggaCleanly();
-                const placeholder = document.getElementById('scanner-placeholder');
-                if (placeholder) placeholder.classList.remove('hidden');
-                setScannerStatus(`Detected barcode: ${code}`, true);
-                document.getElementById('manual-barcode-input').value = code;
-                lookupBarcode(code);
-            }
+            return null;
         }
 
+        // ==========================================
+        // SMART 4-PASS ZBAR PHOTO SCANNER
+        // ==========================================
         function triggerPhotoScan() {
-            stopQuaggaCleanly();
+            stopCameraCleanly();
+            clearOverlayCanvas();
             const placeholder = document.getElementById('scanner-placeholder');
             if (placeholder) placeholder.classList.remove('hidden');
             document.getElementById('barcode-photo-input').click();
         }
 
-        function decodeSinglePromise(dataUrl, patchSize, halfSample) {
-            return new Promise((resolve) => {
-                Quagga.decodeSingle({
-                    src: dataUrl,
-                    numOfWorkers: 0,
-                    locate: true,
-                    locator: {
-                        patchSize: patchSize,
-                        halfSample: halfSample
-                    },
-                    decoder: {
-                        readers: ['upc_reader', 'upc_e_reader', 'ean_reader', 'ean_8_reader']
-                    }
-                }, function (result) {
-                    if (result && result.codeResult && result.codeResult.code) {
-                        resolve(result.codeResult.code.trim());
-                    } else {
-                        resolve(null);
-                    }
-                });
-            });
-        }
-
-        function loadImageFromFile(file) {
+        async function loadPhotoSource(file) {
+            if (typeof createImageBitmap === 'function') {
+                try {
+                    return await createImageBitmap(file);
+                } catch (e) {
+                    // Fallback to FileReader + Image
+                }
+            }
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = (e) => {
@@ -1510,33 +1550,56 @@
             });
         }
 
-        function renderDownscaledCanvas(img, maxEdge = 1200) {
-            const canvas = document.createElement('canvas');
-            let w = img.naturalWidth || img.width;
-            let h = img.naturalHeight || img.height;
-            if (Math.max(w, h) > maxEdge) {
-                const scale = maxEdge / Math.max(w, h);
-                w = Math.round(w * scale);
-                h = Math.round(h * scale);
+        function drawScaledToCanvas(source, maxEdge, enhanceContrast = false, rotate90 = false, cropBox = null) {
+            const srcW = source.naturalWidth || source.width;
+            const srcH = source.naturalHeight || source.height;
+
+            const sx = cropBox ? Math.round(srcW * cropBox.x) : 0;
+            const sy = cropBox ? Math.round(srcH * cropBox.y) : 0;
+            const sw = cropBox ? Math.round(srcW * cropBox.w) : srcW;
+            const sh = cropBox ? Math.round(srcH * cropBox.h) : srcH;
+
+            const scale = Math.max(sw, sh) > maxEdge ? (maxEdge / Math.max(sw, sh)) : 1;
+            const dw = Math.max(1, Math.round(sw * scale));
+            const dh = Math.max(1, Math.round(sh * scale));
+
+            const c = document.createElement('canvas');
+            if (rotate90) {
+                c.width = dh;
+                c.height = dw;
+            } else {
+                c.width = dw;
+                c.height = dh;
             }
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, w, h);
-            return canvas;
+            const ctx = c.getContext('2d', { willReadFrequently: true });
+
+            if (rotate90) {
+                ctx.translate(c.width / 2, c.height / 2);
+                ctx.rotate(Math.PI / 2);
+                ctx.drawImage(source, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
+            } else {
+                ctx.drawImage(source, sx, sy, sw, sh, 0, 0, dw, dh);
+            }
+
+            const imgData = ctx.getImageData(0, 0, c.width, c.height);
+
+            if (enhanceContrast) {
+                const d = imgData.data;
+                const factor = 1.65; // Boost contrast for glossy/wrinkled snack bags
+                for (let i = 0; i < d.length; i += 4) {
+                    const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                    const adj = Math.max(0, Math.min(255, (gray - 128) * factor + 128));
+                    d[i] = d[i + 1] = d[i + 2] = adj;
+                }
+            }
+
+            return imgData;
         }
 
-        function renderCenterStripCanvas(sourceCanvas) {
-            const w = sourceCanvas.width;
-            const h = sourceCanvas.height;
-            const cropH = Math.round(h * 0.6);
-            const startY = Math.round((h - cropH) / 2);
-            const strip = document.createElement('canvas');
-            strip.width = w;
-            strip.height = cropH;
-            const ctx = strip.getContext('2d');
-            ctx.drawImage(sourceCanvas, 0, startY, w, cropH, 0, 0, w, cropH);
-            return strip;
+        async function scanImageDataWithZbar(imgData) {
+            const symbols = await window.zbarWasm.scanImageData(imgData);
+            const match = pickValidBarcodeSymbol(symbols);
+            return match ? match.decode().trim() : null;
         }
 
         async function handleBarcodePhotoUpload(event) {
@@ -1544,80 +1607,109 @@
             event.target.value = '';
             if (!file) return;
 
-            if (!window.Quagga) {
-                showToast('Barcode decoder not loaded.', 'error');
+            if (!window.zbarWasm || typeof window.zbarWasm.scanImageData !== 'function') {
+                showToast('ZBar WASM engine not loaded.', 'error');
                 return;
             }
 
-            setScannerStatus('Processing photo (Pass 1/3)...', false);
-            showToast('Scanning photo for barcode...', 'info');
+            setScannerStatus('Scanning photo (pass 1/4)...', 'Scanning Photo...', false);
+            showToast('Scanning photo with ZBar WASM...', 'info');
 
+            let source = null;
             try {
-                const img = await loadImageFromFile(file);
-                const fullCanvas = renderDownscaledCanvas(img, 1200);
-                const fullDataUrl = fullCanvas.toDataURL('image/jpeg', 0.92);
+                source = await loadPhotoSource(file);
 
-                // Pass 1: Full resized image, medium patch, halfSample true
-                let foundCode = await decodeSinglePromise(fullDataUrl, 'medium', true);
+                // Pass 1: Full image scaled to max 1600px
+                let code = await scanImageDataWithZbar(drawScaledToCanvas(source, 1600, false, false, null));
 
-                // Pass 2: Full resized image, large patch, halfSample false
-                if (!foundCode) {
-                    setScannerStatus('Processing photo (Pass 2/3)...', false);
-                    foundCode = await decodeSinglePromise(fullDataUrl, 'large', false);
+                // Pass 2: Full image scaled to max 1000px with grayscale + contrast enhancement
+                if (!code) {
+                    setScannerStatus('Scanning photo (pass 2/4 - contrast boost)...', 'Scanning Photo...', false);
+                    code = await scanImageDataWithZbar(drawScaledToCanvas(source, 1000, true, false, null));
                 }
 
-                // Pass 3: Center-cropped 60% strip, medium patch, halfSample false
-                if (!foundCode) {
-                    setScannerStatus('Processing photo (Pass 3/3)...', false);
-                    const stripCanvas = renderCenterStripCanvas(fullCanvas);
-                    const stripDataUrl = stripCanvas.toDataURL('image/jpeg', 0.92);
-                    foundCode = await decodeSinglePromise(stripDataUrl, 'medium', false);
+                // Pass 3: Bottom-half high-res crop (y 45% to 100%) and center high-res crop
+                if (!code) {
+                    setScannerStatus('Scanning photo (pass 3/4 - bottom & center crops)...', 'Scanning Photo...', false);
+                    code = await scanImageDataWithZbar(drawScaledToCanvas(source, 1400, true, false, { x: 0, y: 0.45, w: 1, h: 0.55 }));
+                    if (!code) {
+                        code = await scanImageDataWithZbar(drawScaledToCanvas(source, 1400, true, false, { x: 0.1, y: 0.2, w: 0.8, h: 0.6 }));
+                    }
                 }
 
-                if (foundCode) {
-                    setScannerStatus(`Barcode found: ${foundCode}`, true);
-                    document.getElementById('manual-barcode-input').value = foundCode;
-                    lookupBarcode(foundCode);
+                // Pass 4: 90-degree rotated full image @ 1200px
+                if (!code) {
+                    setScannerStatus('Scanning photo (pass 4/4 - rotated)...', 'Scanning Photo...', false);
+                    code = await scanImageDataWithZbar(drawScaledToCanvas(source, 1200, false, true, null));
+                }
+
+                if (code) {
+                    setScannerStatus(`Barcode found: ${code}`, 'Barcode Found', true);
+                    document.getElementById('manual-barcode-input').value = code;
+                    lookupBarcode(code);
                 } else {
-                    setScannerStatus('No barcode found in photo. Retry live scan, retake photo, or type it below.', true);
-                    showToast('No barcode detected. Try brighter lighting or manual entry.', 'warning');
+                    setScannerStatus('No barcode detected after 4 passes. Try flattening the label or typing the number below.', 'Not Found', true);
+                    showToast('No barcode detected. Try flatter lighting or manual entry.', 'warning');
                 }
             } catch (err) {
                 console.error('Photo scan error:', err);
-                setScannerStatus('Could not read image. Try retaking photo or typing the barcode.', true);
-                showToast('Photo read failed. Try again or type barcode.', 'error');
+                setScannerStatus('Could not process photo. Try again or enter barcode manually.', 'Photo Error', true);
+                showToast('Could not read photo.', 'error');
+            } finally {
+                if (source && typeof source.close === 'function') {
+                    try { source.close(); } catch (e) {}
+                }
             }
         }
 
+        // ==========================================
+        // OPEN FOOD FACTS API LOOKUP (UPC/EAN AUTO-RETRY)
+        // ==========================================
+        async function fetchOpenFoodFactsProduct(code) {
+            const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(code)}.json`);
+            if (!res.ok) return null;
+            const data = await res.json();
+            if (data && data.status === 1 && data.product) return data.product;
+            return null;
+        }
+
         async function lookupBarcode(code) {
-            const cleaned = String(code || '').trim();
+            const cleaned = String(code || '').replace(/\s+/g, '').trim();
             if (!cleaned) {
                 showToast('Enter or scan a barcode first.', 'warning');
                 return;
             }
-            setScannerStatus(`Looking up ${cleaned} in Open Food Facts...`, true);
+            setScannerStatus(`Looking up ${cleaned} in Open Food Facts...`, 'Looking up...', true);
             try {
-                const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(cleaned)}.json`);
-                const data = await res.json();
-                if (data && data.status === 1 && data.product) {
-                    const p = data.product;
-                    const n = p.nutriments || {};
+                let product = await fetchOpenFoodFactsProduct(cleaned);
+
+                // Auto-retry 12-digit UPC as 13-digit EAN with leading "0"
+                if (!product && cleaned.length === 12) {
+                    product = await fetchOpenFoodFactsProduct('0' + cleaned);
+                }
+                // Auto-retry 13-digit EAN starting with "0" as 12-digit UPC
+                if (!product && cleaned.length === 13 && cleaned.startsWith('0')) {
+                    product = await fetchOpenFoodFactsProduct(cleaned.slice(1));
+                }
+
+                if (product) {
+                    const n = product.nutriments || {};
                     const prod = {
-                        name: p.product_name || 'Scanned Food Item',
-                        brand: p.brands || 'Open Food Facts',
+                        name: product.product_name || 'Scanned Food Item',
+                        brand: product.brands || 'Open Food Facts',
                         calories: Math.round(n['energy-kcal_serving'] || n['energy-kcal_100g'] || 0),
                         protein: Math.round(n.proteins_serving || n.proteins_100g || 0),
                         carbs: Math.round(n.carbohydrates_serving || n.carbohydrates_100g || 0),
                         fat: Math.round(n.fat_serving || n.fat_100g || 0)
                     };
                     displayScannedProduct(prod);
-                    setScannerStatus(`Found: ${prod.name}`, true);
+                    setScannerStatus(`Found: ${prod.name}`, 'Product Found', true);
                 } else {
-                    setScannerStatus(`Barcode ${cleaned} not found in Open Food Facts.`, true);
+                    setScannerStatus(`Barcode ${cleaned} not found in Open Food Facts.`, 'Not in Database', true);
                     showToast('Product not found. Try manual food entry.', 'warning');
                 }
             } catch (err) {
-                setScannerStatus('Network error looking up barcode.', true);
+                setScannerStatus('Network error looking up barcode.', 'Network Error', true);
                 showToast('Network error looking up barcode.', 'error');
             }
         }
@@ -1630,7 +1722,7 @@
                 almond: { name: 'Organic Creamy Almond Butter', brand: 'Justin\'s • 32g', calories: 190, protein: 7, carbs: 6, fat: 17 }
             };
             displayScannedProduct(demos[key]);
-            setScannerStatus(`Loaded demo: ${demos[key].name}`, true);
+            setScannerStatus(`Loaded demo: ${demos[key].name}`, 'Demo Loaded', true);
         }
 
         function displayScannedProduct(prod) {
@@ -1931,34 +2023,35 @@
 Today's Logs: ${t.eaten}/${state.goals.calories} kcal (Protein ${t.protein}/${state.goals.protein}g, Carbs ${t.carbs}/${state.goals.carbs}g, Fat ${t.fat}/${state.goals.fat}g). Steps: ${state.healthApp.steps}, Active Energy: ${state.healthApp.activeEnergy} kcal, Workouts: ${state.workouts.map(w => w.name).join(', ') || 'None yet'}. Fasting: ${state.fasting.isActive ? state.fasting.protocolName + ' active' : 'Not fasting'}.`;
 
             const apiKey = state.apiKey || '';
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-
-            const payload = {
-                contents: [{ parts: [{ text: `${contextSummary}\n\nUser question: ${userPrompt}` }] }],
-                systemInstruction: {
-                    parts: [{ text: 'You are PulseFit Coach, an elite certified personal trainer and sports nutritionist. Give concise, encouraging, actionable advice tailored specifically to the user profile and live daily metrics provided. Use **bold** headings and short bullet points.' }]
-                }
-            };
-
-            const delays = [1000, 2000];
-            for (let attempt = 0; attempt <= delays.length; attempt++) {
-                try {
-                    const res = await fetch(apiUrl, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
-                    });
-                    if (res.ok) {
-                        const data = await res.json();
-                        const aiText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-                        if (aiText) return aiText;
+            if (apiKey) {
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+                const payload = {
+                    contents: [{ parts: [{ text: `${contextSummary}\n\nUser question: ${userPrompt}` }] }],
+                    systemInstruction: {
+                        parts: [{ text: 'You are PulseFit Coach, an elite certified personal trainer and sports nutritionist. Give concise, encouraging, actionable advice tailored specifically to the user profile and live daily metrics provided. Use **bold** headings and short bullet points.' }]
                     }
-                    if (res.status === 401 || res.status === 403 || res.status === 400) break;
-                } catch (err) {
-                    // Fallback below
-                }
-                if (attempt < delays.length) {
-                    await new Promise(r => setTimeout(r, delays[attempt]));
+                };
+
+                const delays = [1000, 2000];
+                for (let attempt = 0; attempt <= delays.length; attempt++) {
+                    try {
+                        const res = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        if (res.ok) {
+                            const data = await res.json();
+                            const aiText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                            if (aiText) return aiText;
+                        }
+                        if (res.status === 401 || res.status === 403 || res.status === 400) break;
+                    } catch (err) {
+                        // Fallback below
+                    }
+                    if (attempt < delays.length) {
+                        await new Promise(r => setTimeout(r, delays[attempt]));
+                    }
                 }
             }
 
@@ -1969,17 +2062,21 @@ Today's Logs: ${t.eaten}/${state.goals.calories} kcal (Protein ${t.protein}/${st
             const q = prompt.toLowerCase();
             const remCal = Math.max(0, state.goals.calories - t.eaten);
             const remP = Math.max(0, state.goals.protein - t.protein);
+            const remC = Math.max(0, state.goals.carbs - t.carbs);
 
-            if (q.includes('macro') || q.includes('dinner') || q.includes('eat') || q.includes('calorie')) {
-                return `**Today's Nutrition Check (${p.goal})**\nYou've logged **${t.eaten} / ${state.goals.calories} kcal** with **${remCal} kcal** remaining and **${remP}g protein** left to hit your target.\n\n- **Priority:** Aim for 35–45g of lean protein in your next meal to protect muscle mass.\n- **Meal Ideas (${p.diet || 'Balanced'}):** Grilled salmon with quinoa & asparagus (~520 kcal, 42g P), or lean turkey taco bowl with black beans (~480 kcal, 45g P).\n- **Tip:** Add a Gemini API key in Settings anytime for live AI chat when hosted on GitHub Pages.`;
+            if (q.includes('snack') || q.includes('pre-workout')) {
+                return `**Pre-Workout Snack Ideas (${p.diet || 'Balanced'})**\nYou have **${remCal} kcal** and **${remC}g carbs** remaining today:\n\n- **Banana + Whey Shake:** ~230 kcal (25g P, 28g C, 2g F) — fast-digesting energy 45 min before training.\n- **Rice Cakes + Greek Yogurt & Honey:** ~210 kcal (16g P, 34g C, 1g F) — light on the stomach.\n- **Oats & Berries Mini-Bowl:** ~260 kcal (12g P, 44g C, 4g F) — sustained stamina for longer sessions.`;
             }
-            if (q.includes('workout') || q.includes('equipment') || q.includes('train')) {
-                return `**Custom ${p.experience} Session (${p.goal})**\nBuilt for **${p.equipment || 'your setup'}** (respecting: ${p.injuries || 'no limitations'}):\n\n- **Warm-up (5 min):** Dynamic mobility + light incline walk.\n- **Main Lifts:** 4x8–10 Compound Press, 4x8–10 Row Variation, 3x10–12 Split Squats or Leg Press.\n- **Finisher:** 3x12–15 Lateral Raises + Core Planks (45s).\n- **Recovery:** You're at **${state.healthApp.steps.toLocaleString()} steps** today—great baseline movement!`;
+            if (q.includes('macro') || q.includes('dinner') || q.includes('eat') || q.includes('calorie')) {
+                return `**Today's Nutrition Check (${p.goal})**\nYou've logged **${t.eaten} / ${state.goals.calories} kcal** with **${remCal} kcal** remaining and **${remP}g protein** left to hit your target.\n\n- **Priority:** Aim for 35–45g of lean protein in your next meal to protect lean mass.\n- **Meal Ideas (${p.diet || 'Balanced'}):** Grilled salmon with quinoa & asparagus (~520 kcal, 42g P), or lean turkey taco bowl with black beans (~480 kcal, 45g P).\n- **Tip:** Paste a Gemini API key in Settings anytime for live **gemini-2.5-flash** coaching.`;
+            }
+            if (q.includes('workout') || q.includes('split') || q.includes('equipment') || q.includes('train')) {
+                return `**Custom ${p.experience} Split (${p.goal})**\nTailored for **${p.equipment || 'your setup'}** (respecting: ${p.injuries || 'no limitations'}):\n\n- **Day 1 – Upper Push/Pull:** 4x8 Incline Press, 4x8 Chest-Supported Row, 3x12 Lateral Raises, 3x12 Cable Curls.\n- **Day 2 – Lower Body:** 4x8 Goblet or Barbell Squat, 3x10 Romanian Deadlift, 3x12 Walking Lunges, 3x45s Plank.\n- **Day 3 – Active Recovery:** Hit **${Math.max(8000, state.healthApp.steps).toLocaleString()}+ steps** + 15 min mobility.\n- **Day 4 – Full Body Hypertrophy:** Compound supersets + 10 min incline walk.`;
             }
             if (q.includes('fast')) {
                 return `**Fasting Optimization (${state.fasting.protocolName})**\n- **Training Timing:** Schedule your hardest lifting right before breaking your fast so your post-workout meal delivers protein immediately.\n- **Hydration:** Drink water with sodium/electrolytes during the final 3 hours of your fast to keep energy steady.\n- **Current Status:** ${state.fasting.isActive ? 'Your fast is currently active—stay hydrated!' : 'Tap Start Fast in the Fast tab whenever you finish your last meal.'}`;
             }
-            return `**PulseFit Coaching Summary (${p.goal})**\n- **Calories:** ${t.eaten}/${state.goals.calories} kcal (${remCal} remaining)\n- **Protein:** ${t.protein}/${state.goals.protein}g\n- **Activity:** ${state.healthApp.steps.toLocaleString()} steps • ${state.healthApp.activeEnergy} active kcal\n\nFocus on hitting your remaining **${remP}g of protein** and getting quality sleep tonight (last logged: ${state.healthApp.sleep}). Ask me for a specific workout, meal plan, or fasting adjustment!`;
+            return `**PulseFit Coaching Summary (${p.goal})**\n- **Calories:** ${t.eaten}/${state.goals.calories} kcal (${remCal} remaining)\n- **Protein:** ${t.protein}/${state.goals.protein}g\n- **Activity:** ${state.healthApp.steps.toLocaleString()} steps • ${state.healthApp.activeEnergy} active kcal\n\nFocus on hitting your remaining **${remP}g of protein** and getting quality sleep tonight (last logged: ${state.healthApp.sleep}). Ask me for a specific workout split, macro breakdown, or fasting adjustment!`;
         }
 
         // ==========================================
