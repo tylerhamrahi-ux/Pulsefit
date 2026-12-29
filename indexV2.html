@@ -1,0 +1,2250 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <!-- iOS & Android PWA Meta Tags -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="PulseFit">
+    <meta name="theme-color" content="#020617">
+    <title>PulseFit – Fitness, Nutrition, Fasting & AI Coach</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- ZBar WebAssembly Barcode Scanner CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.9.15/dist/index.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #020617;
+            color: #f1f5f9;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+        .glass-card {
+            background: rgba(15, 23, 42, 0.84);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(30, 41, 59, 0.9);
+        }
+        .safe-top {
+            padding-top: max(0.75rem, env(safe-area-inset-top));
+        }
+        .safe-bottom {
+            padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .ring-transition {
+            transition: stroke-dashoffset 0.5s ease-out;
+        }
+        @keyframes scanLine {
+            0%, 100% { transform: translateY(-28px); opacity: 0.45; }
+            50% { transform: translateY(28px); opacity: 1; }
+        }
+        .animate-scan-line {
+            animation: scanLine 2.1s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 selection:bg-indigo-500/30">
+
+    <!-- Main Mobile-First App Shell -->
+    <div class="max-w-md mx-auto min-h-screen flex flex-col relative bg-slate-950 shadow-2xl shadow-black/60">
+
+        <!-- ========================================== -->
+        <!-- STICKY TOP HEADER                          -->
+        <!-- ========================================== -->
+        <header class="sticky top-0 z-30 safe-top bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80 px-4 pb-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+                    <i data-lucide="activity" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-extrabold tracking-tight text-white leading-tight">PulseFit</h1>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="header-date" class="text-[11px] font-medium text-slate-400">Today</span>
+                    </div>
+                </div>
+            </div>
+            <button onclick="openProfileModal()" aria-label="Profile and Goals" class="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition active:scale-95">
+                <i data-lucide="settings" class="w-4 h-4"></i>
+            </button>
+        </header>
+
+        <!-- ========================================== -->
+        <!-- MAIN SCROLLABLE CONTENT AREA               -->
+        <!-- ========================================== -->
+        <main class="flex-1 px-4 pt-4 pb-28 space-y-4">
+
+            <!-- ========================================== -->
+            <!-- TAB 1: HOME (DASHBOARD)                    -->
+            <!-- ========================================== -->
+            <section id="tab-home" class="tab-view space-y-4">
+
+                <!-- Apple Health Sync Banner -->
+                <div class="glass-card rounded-2xl p-3.5 border border-emerald-500/25 bg-gradient-to-r from-emerald-950/35 to-slate-900/90 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="relative flex items-center justify-center w-9 h-9 rounded-full bg-emerald-500/15 text-emerald-400 shrink-0">
+                                <i data-lucide="heart-pulse" class="w-4 h-4"></i>
+                                <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-slate-950"></span>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold text-emerald-300 truncate">Apple Health Sync</p>
+                                <p id="last-synced-text" class="text-[11px] text-slate-400 truncate">Synced just now</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button onclick="pasteFromAppleHealth()" class="px-2.5 py-2 rounded-xl text-[11px] font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md shadow-emerald-500/20 flex items-center gap-1 transition active:scale-95">
+                                <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
+                                Paste from Apple Health
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 pt-2 border-t border-emerald-500/15 text-[11px]">
+                        <div class="flex items-center justify-between bg-slate-950/50 rounded-xl px-2.5 py-1.5">
+                            <span class="text-slate-400">Steps</span>
+                            <span id="dash-banner-steps" class="font-bold text-sky-400">6,842</span>
+                        </div>
+                        <div class="flex items-center justify-between bg-slate-950/50 rounded-xl px-2.5 py-1.5">
+                            <span class="text-slate-400">Active Energy</span>
+                            <span id="dash-banner-energy" class="font-bold text-emerald-400">420 kcal</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hero Calorie Ring & Macros Card -->
+                <div class="glass-card rounded-3xl p-5 space-y-5">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Daily Calories</p>
+                            <h2 class="text-2xl font-extrabold text-white mt-0.5">
+                                <span id="dash-cal-eaten">0</span>
+                                <span class="text-sm font-medium text-slate-400">/ <span id="dash-cal-goal">2200</span> kcal</span>
+                            </h2>
+                        </div>
+                        <span id="dash-cal-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">On Track</span>
+                    </div>
+
+                    <!-- Circular SVG Calorie Ring -->
+                    <div class="flex items-center justify-around gap-4">
+                        <div class="relative w-36 h-36 flex items-center justify-center shrink-0">
+                            <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+                                <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(30,41,59,0.9)" stroke-width="10" />
+                                <circle id="calorie-ring-progress" cx="60" cy="60" r="50" fill="none" stroke="url(#calGradient)" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" class="ring-transition" />
+                                <defs>
+                                    <linearGradient id="calGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                        <stop offset="0%" stop-color="#6366f1" />
+                                        <stop offset="100%" stop-color="#10b981" />
+                                    </linearGradient>
+                                </defs>
+                            </svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                                <span id="dash-cal-remaining" class="text-2xl font-extrabold text-white">2200</span>
+                                <span id="dash-cal-remaining-label" class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Remaining</span>
+                            </div>
+                        </div>
+
+                        <!-- Side Stats -->
+                        <div class="flex-1 space-y-2.5">
+                            <div class="bg-slate-950/60 rounded-2xl p-2.5 border border-slate-800/80">
+                                <p class="text-[10px] text-slate-400 uppercase font-semibold">Burned (Active)</p>
+                                <p id="dash-cal-burned" class="text-sm font-bold text-emerald-400 mt-0.5">420 kcal</p>
+                            </div>
+                            <div class="bg-slate-950/60 rounded-2xl p-2.5 border border-slate-800/80">
+                                <p class="text-[10px] text-slate-400 uppercase font-semibold">Net Calories</p>
+                                <p id="dash-cal-net" class="text-sm font-bold text-indigo-300 mt-0.5">0 kcal</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Macro Progress Bars -->
+                    <div class="grid grid-cols-3 gap-3 pt-2 border-t border-slate-800/80">
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between text-[11px]">
+                                <span class="font-semibold text-emerald-400">Protein</span>
+                                <span id="dash-protein-text" class="text-slate-300 font-medium">0/165g</span>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                                <div id="dash-protein-bar" class="h-full rounded-full bg-emerald-500 transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between text-[11px]">
+                                <span class="font-semibold text-amber-400">Carbs</span>
+                                <span id="dash-carbs-text" class="text-slate-300 font-medium">0/220g</span>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                                <div id="dash-carbs-bar" class="h-full rounded-full bg-amber-500 transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between text-[11px]">
+                                <span class="font-semibold text-rose-400">Fat</span>
+                                <span id="dash-fat-text" class="text-slate-300 font-medium">0/70g</span>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                                <div id="dash-fat-bar" class="h-full rounded-full bg-rose-500 transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Actions 4-Button Grid -->
+                <div class="grid grid-cols-4 gap-2">
+                    <button onclick="openScannerModal()" class="glass-card rounded-2xl p-3 flex flex-col items-center gap-1.5 hover:bg-slate-800/80 transition active:scale-95">
+                        <div class="w-9 h-9 rounded-xl bg-violet-500/20 text-violet-400 flex items-center justify-center">
+                            <i data-lucide="scan-barcode" class="w-4 h-4"></i>
+                        </div>
+                        <span class="text-[11px] font-medium text-slate-200">Scan Food</span>
+                    </button>
+                    <button onclick="openManualFoodModal()" class="glass-card rounded-2xl p-3 flex flex-col items-center gap-1.5 hover:bg-slate-800/80 transition active:scale-95">
+                        <div class="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
+                            <i data-lucide="utensils" class="w-4 h-4"></i>
+                        </div>
+                        <span class="text-[11px] font-medium text-slate-200">Log Meal</span>
+                    </button>
+                    <button onclick="openWorkoutModal()" class="glass-card rounded-2xl p-3 flex flex-col items-center gap-1.5 hover:bg-slate-800/80 transition active:scale-95">
+                        <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
+                            <i data-lucide="dumbbell" class="w-4 h-4"></i>
+                        </div>
+                        <span class="text-[11px] font-medium text-slate-200">Workout</span>
+                    </button>
+                    <button onclick="openHealthUpdateModal()" class="glass-card rounded-2xl p-3 flex flex-col items-center gap-1.5 hover:bg-slate-800/80 transition active:scale-95 border-emerald-500/30">
+                        <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                            <i data-lucide="heart-pulse" class="w-4 h-4"></i>
+                        </div>
+                        <span class="text-[11px] font-medium text-emerald-300">Health Sync</span>
+                    </button>
+                </div>
+
+                <!-- Today's Summary Cards (Meals & Workouts) -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div onclick="switchTab('food')" class="glass-card rounded-2xl p-3.5 cursor-pointer hover:bg-slate-800/70 transition space-y-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-semibold text-slate-400 uppercase">Today's Meals</span>
+                            <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-500"></i>
+                        </div>
+                        <p id="home-meals-count" class="text-lg font-extrabold text-white">0 logged</p>
+                        <p id="home-meals-latest" class="text-[11px] text-slate-400 truncate">Tap to log food</p>
+                    </div>
+                    <div onclick="switchTab('workouts')" class="glass-card rounded-2xl p-3.5 cursor-pointer hover:bg-slate-800/70 transition space-y-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-semibold text-slate-400 uppercase">Workouts</span>
+                            <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-500"></i>
+                        </div>
+                        <p id="home-workouts-count" class="text-lg font-extrabold text-white">0 sessions</p>
+                        <p id="home-workouts-latest" class="text-[11px] text-slate-400 truncate">Tap to log workout</p>
+                    </div>
+                </div>
+
+                <!-- Active Fasting Status Widget -->
+                <div class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="timer" class="w-5 h-5"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <p class="text-xs font-bold text-white">Intermittent Fasting</p>
+                                <span id="dash-fast-stage" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">Inactive</span>
+                            </div>
+                            <p id="dash-fast-timer" class="text-sm font-mono font-bold text-indigo-300 mt-0.5">Ready to start 16:8</p>
+                        </div>
+                    </div>
+                    <button id="dash-fast-btn" onclick="toggleFast()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition active:scale-95 shrink-0">
+                        Start
+                    </button>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 2: FOOD (NUTRITION & BARCODE SCANNER)  -->
+            <!-- ========================================== -->
+            <section id="tab-food" class="tab-view hidden space-y-4">
+
+                <!-- Daily Macro Summary Strip -->
+                <div class="glass-card rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-base font-bold text-white">Food & Nutrition</h2>
+                            <p class="text-xs text-slate-400">Organic & processing insights included</p>
+                        </div>
+                        <div class="text-right">
+                            <p id="nut-total-cal" class="text-lg font-extrabold text-white">0 kcal</p>
+                            <p class="text-[11px] text-slate-400">Logged today</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/80 text-center">
+                        <div class="bg-slate-950/60 rounded-xl py-2">
+                            <p class="text-[10px] font-semibold text-emerald-400 uppercase">Protein</p>
+                            <p id="nut-total-p" class="text-sm font-bold text-white">0g</p>
+                        </div>
+                        <div class="bg-slate-950/60 rounded-xl py-2">
+                            <p class="text-[10px] font-semibold text-amber-400 uppercase">Carbs</p>
+                            <p id="nut-total-c" class="text-sm font-bold text-white">0g</p>
+                        </div>
+                        <div class="bg-slate-950/60 rounded-xl py-2">
+                            <p class="text-[10px] font-semibold text-rose-400 uppercase">Fat</p>
+                            <p id="nut-total-f" class="text-sm font-bold text-white">0g</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Primary Food Action Buttons -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button onclick="openScannerModal()" class="py-3.5 px-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-extrabold shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                        <i data-lucide="scan-barcode" class="w-4 h-4"></i>
+                        Scan Barcode
+                    </button>
+                    <button onclick="openManualFoodModal()" class="py-3.5 px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                        <i data-lucide="plus-circle" class="w-4 h-4 text-indigo-400"></i>
+                        Log Meal
+                    </button>
+                </div>
+
+                <!-- Logged Meals List -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between px-1">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Today's Food Log</h3>
+                        <span id="meal-count-badge" class="text-[11px] text-slate-500">0 items</span>
+                    </div>
+                    <div id="meals-list" class="space-y-2.5"></div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 3: WORKOUTS & APPLE HEALTH SYNC        -->
+            <!-- ========================================== -->
+            <section id="tab-workouts" class="tab-view hidden space-y-4">
+
+                <!-- Apple Health Sync Card -->
+                <div class="glass-card rounded-3xl p-4 border border-emerald-500/25 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+                                <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-sm font-bold text-white">Apple Health Sync</h2>
+                                <p id="workout-last-synced" class="text-[11px] text-emerald-400/90">Synced just now</p>
+                            </div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Shortcuts Ready</span>
+                    </div>
+
+                    <!-- Health Metrics Grid -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="bg-slate-950/60 rounded-2xl p-3 border border-slate-800/80">
+                            <p class="text-[10px] font-semibold uppercase text-sky-400">Steps</p>
+                            <p id="health-steps" class="text-lg font-extrabold text-white mt-0.5">6,842</p>
+                        </div>
+                        <div class="bg-slate-950/60 rounded-2xl p-3 border border-slate-800/80">
+                            <p class="text-[10px] font-semibold uppercase text-emerald-400">Active Energy</p>
+                            <p id="health-energy" class="text-lg font-extrabold text-white mt-0.5">420 kcal</p>
+                        </div>
+                        <div class="bg-slate-950/60 rounded-2xl p-3 border border-slate-800/80">
+                            <p class="text-[10px] font-semibold uppercase text-rose-400">Avg Heart Rate</p>
+                            <p id="health-hr" class="text-lg font-extrabold text-white mt-0.5">68 bpm</p>
+                        </div>
+                        <div class="bg-slate-950/60 rounded-2xl p-3 border border-slate-800/80">
+                            <p class="text-[10px] font-semibold uppercase text-indigo-400">Sleep</p>
+                            <p id="health-sleep" class="text-lg font-extrabold text-white mt-0.5">7h 25m</p>
+                        </div>
+                    </div>
+
+                    <!-- Health Action Buttons -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="pasteFromAppleHealth()" class="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
+                            <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+                            Paste from Health
+                        </button>
+                        <button onclick="openHealthUpdateModal()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
+                            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                            Quick Update
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Log Workout CTA -->
+                <button onclick="openWorkoutModal()" class="w-full py-3.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                    <i data-lucide="dumbbell" class="w-4 h-4"></i>
+                    Log New Workout
+                </button>
+
+                <!-- Logged Workouts List -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between px-1">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Workout History</h3>
+                        <span id="workout-count-badge" class="text-[11px] text-slate-500">0 sessions</span>
+                    </div>
+                    <div id="workouts-list" class="space-y-2.5"></div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 4: FAST (INTERMITTENT FASTING TIMER)   -->
+            <!-- ========================================== -->
+            <section id="tab-fast" class="tab-view hidden space-y-4">
+
+                <!-- Fasting Timer Card -->
+                <div class="glass-card rounded-3xl p-5 space-y-5 text-center">
+                    <div class="flex items-center justify-between">
+                        <span id="fast-protocol-label" class="text-xs font-bold text-indigo-300 bg-indigo-500/15 px-3 py-1 rounded-full border border-indigo-500/30">16:8 Protocol</span>
+                        <span id="fast-stage-badge" class="text-xs font-bold text-slate-300 bg-slate-800 px-3 py-1 rounded-full">Digestion</span>
+                    </div>
+
+                    <!-- Circular SVG Fasting Timer -->
+                    <div class="relative w-52 h-52 mx-auto flex items-center justify-center">
+                        <svg class="w-full h-full -rotate-90" viewBox="0 0 160 160">
+                            <circle cx="80" cy="80" r="68" fill="none" stroke="rgba(30,41,59,0.9)" stroke-width="11" />
+                            <circle id="fast-ring-progress" cx="80" cy="80" r="68" fill="none" stroke="url(#fastGradient)" stroke-width="11" stroke-linecap="round" stroke-dasharray="427.26" stroke-dashoffset="427.26" class="ring-transition" />
+                            <defs>
+                                <linearGradient id="fastGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                    <stop offset="0%" stop-color="#818cf8" />
+                                    <stop offset="100%" stop-color="#34d399" />
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center">
+                            <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Elapsed Time</span>
+                            <span id="fast-elapsed-display" class="text-3xl font-mono font-extrabold text-white mt-0.5">00:00:00</span>
+                            <span id="fast-percent-display" class="text-xs font-bold text-emerald-400 mt-1">0% of 16h</span>
+                            <span id="fast-remaining-display" class="text-[11px] text-slate-400 mt-0.5">16h 0m remaining</span>
+                        </div>
+                    </div>
+
+                    <!-- Target End Time Strip -->
+                    <div class="grid grid-cols-2 gap-2 text-[11px] bg-slate-950/60 rounded-2xl p-2.5 border border-slate-800/80">
+                        <div>
+                            <span class="text-slate-400 block">Started</span>
+                            <span id="fast-start-label" class="font-bold text-slate-200">--</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 block">Target End</span>
+                            <span id="fast-end-label" class="font-bold text-emerald-400">--</span>
+                        </div>
+                    </div>
+
+                    <!-- Protocol Selector Pills -->
+                    <div class="grid grid-cols-4 gap-1.5">
+                        <button onclick="setFastingProtocol('16:8', 16)" class="fast-pill py-2 rounded-xl text-xs font-bold border transition" data-proto="16:8">16:8</button>
+                        <button onclick="setFastingProtocol('18:6', 18)" class="fast-pill py-2 rounded-xl text-xs font-bold border transition" data-proto="18:6">18:6</button>
+                        <button onclick="setFastingProtocol('20:4', 20)" class="fast-pill py-2 rounded-xl text-xs font-bold border transition" data-proto="20:4">20:4</button>
+                        <button onclick="setFastingProtocol('OMAD', 23)" class="fast-pill py-2 rounded-xl text-xs font-bold border transition" data-proto="OMAD">OMAD</button>
+                    </div>
+
+                    <!-- Start / End Fast Button -->
+                    <button id="fast-main-btn" onclick="toggleFast()" class="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-extrabold shadow-lg shadow-indigo-500/25 transition active:scale-[0.98]">
+                        Start 16:8 Fast
+                    </button>
+                </div>
+
+                <!-- Completed Fast History -->
+                <div class="space-y-2.5">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">Completed Fasts</h3>
+                    <div id="fast-history-list" class="space-y-2"></div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 5: COACH (AI PERSONAL TRAINER)         -->
+            <!-- ========================================== -->
+            <section id="tab-coach" class="tab-view hidden space-y-4">
+
+                <!-- Profile & API Key Summary Card -->
+                <div class="glass-card rounded-2xl p-4 border border-indigo-500/25 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="user-cog" class="w-4 h-4"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h2 class="text-sm font-bold text-white truncate" id="coach-profile-name">Individual Profile</h2>
+                            <p id="profile-summary-line" class="text-[11px] text-slate-400 truncate">Recomposition • 2200 kcal</p>
+                        </div>
+                    </div>
+                    <button onclick="openProfileModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-indigo-300 shrink-0 transition">
+                        Edit Profile
+                    </button>
+                </div>
+
+                <!-- Live Context Badge -->
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-[11px] text-indigo-300">
+                    <span class="flex items-center gap-1.5 font-medium">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-400"></i>
+                        <span id="coach-engine-label">Smart Local Coach (Live Data)</span>
+                    </span>
+                    <button onclick="clearCoachChat()" class="text-[10px] text-slate-400 hover:text-white underline">Clear</button>
+                </div>
+
+                <!-- Quick-Action Prompt Chips -->
+                <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                    <button onclick="sendStarterPrompt('Analyze my day and tell me what to adjust for my goal.')" class="shrink-0 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-200 transition">Analyze my day</button>
+                    <button onclick="sendStarterPrompt('Give me a high-protein dinner idea that fits my remaining calories and macros.')" class="shrink-0 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-200 transition">High-protein dinner idea</button>
+                    <button onclick="sendStarterPrompt('Build me a quick 20-min workout I can do today.')" class="shrink-0 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-200 transition">Quick 20-min workout</button>
+                </div>
+
+                <!-- Chat History -->
+                <div id="coach-messages" class="space-y-3 min-h-[240px] max-h-[400px] overflow-y-auto no-scrollbar pr-0.5"></div>
+
+                <!-- Chat Input Bar -->
+                <form onsubmit="sendCoachMessage(event)" class="flex items-center gap-2 pt-1">
+                    <input id="coach-input" type="text" placeholder="Ask your AI personal trainer..." class="flex-1 px-4 py-3 rounded-2xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                    <button type="submit" class="p-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/25 transition active:scale-95">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                    </button>
+                </form>
+            </section>
+        </main>
+
+        <!-- ========================================== -->
+        <!-- FIXED BOTTOM NAVIGATION BAR (5 TABS)       -->
+        <!-- ========================================== -->
+        <nav class="fixed bottom-0 left-0 right-0 z-30 max-w-md mx-auto bg-slate-950/95 backdrop-blur-lg border-t border-slate-800/90 safe-bottom px-2 pt-2">
+            <div class="grid grid-cols-5 gap-1">
+                <button onclick="switchTab('home')" data-tab="home" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-xl text-indigo-400 transition">
+                    <i data-lucide="home" class="w-5 h-5"></i>
+                    <span class="text-[10px] font-semibold">Home</span>
+                </button>
+                <button onclick="switchTab('food')" data-tab="food" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                    <i data-lucide="utensils" class="w-5 h-5"></i>
+                    <span class="text-[10px] font-semibold">Food</span>
+                </button>
+                <button onclick="switchTab('workouts')" data-tab="workouts" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                    <i data-lucide="dumbbell" class="w-5 h-5"></i>
+                    <span class="text-[10px] font-semibold">Workouts</span>
+                </button>
+                <button onclick="switchTab('fast')" data-tab="fast" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                    <i data-lucide="timer" class="w-5 h-5"></i>
+                    <span class="text-[10px] font-semibold">Fast</span>
+                </button>
+                <button onclick="switchTab('coach')" data-tab="coach" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                    <i data-lucide="sparkles" class="w-5 h-5"></i>
+                    <span class="text-[10px] font-semibold">Coach</span>
+                </button>
+            </div>
+        </nav>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: ZBAR WEBASSEMBLY BARCODE SCANNER    -->
+    <!-- ========================================== -->
+    <div id="scanner-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 backdrop-blur-md p-4">
+        <div class="w-full max-w-md glass-card rounded-3xl overflow-hidden border border-slate-700/80 shadow-2xl max-h-[92vh] overflow-y-auto no-scrollbar">
+            <!-- Header -->
+            <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="scan-barcode" class="w-5 h-5 text-indigo-400"></i>
+                    <div>
+                        <h3 class="text-sm font-bold text-white leading-tight">Barcode Food Scanner</h3>
+                        <span id="zbar-engine-badge" class="text-[10px] font-semibold text-emerald-400">ZBar WASM Ready</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="torch-toggle-btn" onclick="toggleCameraTorch()" aria-label="Toggle Flashlight" class="hidden p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 transition">
+                        <i data-lucide="flashlight" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="closeScannerModal()" aria-label="Close Scanner" class="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Body -->
+            <div class="p-4 space-y-3.5">
+                <!-- Live Camera Viewport -->
+                <div id="scanner-viewport" class="relative w-full h-56 bg-slate-900 rounded-2xl overflow-hidden border border-slate-700 flex items-center justify-center">
+                    <video id="scanner-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                    <canvas id="scanner-overlay" class="absolute inset-0 w-full h-full pointer-events-none z-20"></canvas>
+
+                    <!-- Viewfinder Guide -->
+                    <div id="scanner-guide" class="hidden pointer-events-none absolute inset-x-7 top-1/2 -translate-y-1/2 h-24 border-2 border-indigo-400/70 rounded-xl z-10 flex items-center justify-center overflow-hidden">
+                        <div class="w-full h-0.5 bg-emerald-400/90 shadow-[0_0_10px_rgba(52,211,153,0.95)] animate-scan-line"></div>
+                    </div>
+
+                    <!-- Placeholder Overlay -->
+                    <div id="scanner-placeholder" class="absolute inset-0 z-30 flex flex-col items-center justify-center text-center p-4 bg-slate-900/92">
+                        <i data-lucide="camera" class="w-9 h-9 text-slate-500 mb-2"></i>
+                        <p class="text-xs text-slate-200 font-semibold">Starting Rear Camera...</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Point at any food barcode or tap Scan from Photo below</p>
+                    </div>
+                </div>
+
+                <!-- Live Status Banner -->
+                <div id="scanner-status" class="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px] text-slate-300 flex items-center justify-between gap-2">
+                    <span id="scanner-status-text">Initializing ZBar WebAssembly scanner...</span>
+                    <button id="retry-live-btn" onclick="startLiveScanner()" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold">
+                        Retry Live
+                    </button>
+                </div>
+
+                <!-- Smart 4-Pass Scan from Photo Button -->
+                <div>
+                    <input id="barcode-photo-input" type="file" accept="image/*" class="hidden" onchange="handleBarcodePhotoUpload(event)">
+                    <button onclick="triggerPhotoScan()" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-500/20 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                        <i data-lucide="camera" class="w-4 h-4"></i>
+                        Scan from Photo (4-Pass ZBar Engine)
+                    </button>
+                </div>
+
+                <!-- Manual Barcode Lookup -->
+                <div class="flex gap-2">
+                    <input id="manual-barcode-input" type="text" inputmode="numeric" onkeydown="if(event.key==='Enter'){event.preventDefault();lookupBarcode(this.value);}" placeholder="Type UPC / EAN barcode..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                    <button onclick="lookupBarcode(document.getElementById('manual-barcode-input').value)" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition">
+                        Lookup
+                    </button>
+                </div>
+
+                <!-- 4 One-Tap Demo Barcodes -->
+                <div class="space-y-1.5">
+                    <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Quick Demo Barcodes</p>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button onclick="loadDemoProduct('yogurt')" class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] font-medium text-slate-200 text-left truncate">🥛 Greek Yogurt</button>
+                        <button onclick="loadDemoProduct('bar')" class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] font-medium text-slate-200 text-left truncate">🍫 Protein Bar</button>
+                        <button onclick="loadDemoProduct('water')" class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] font-medium text-slate-200 text-left truncate">🫧 Sparkling Water</button>
+                        <button onclick="loadDemoProduct('almond')" class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] font-medium text-slate-200 text-left truncate">🥜 Almond Butter</button>
+                    </div>
+                </div>
+
+                <!-- Scanned Product Result Card -->
+                <div id="scan-result-card" class="hidden p-4 rounded-2xl bg-slate-900/95 border border-indigo-500/40 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <p id="scan-prod-name" class="text-sm font-bold text-white leading-snug">Product Name</p>
+                            <p id="scan-prod-brand" class="text-[11px] text-slate-400 mt-0.5">Brand • Per Serving</p>
+                        </div>
+                        <span id="scan-prod-cal" class="px-2.5 py-1 rounded-xl bg-indigo-500/20 text-indigo-300 text-xs font-extrabold shrink-0">0 kcal</span>
+                    </div>
+
+                    <!-- Dedicated Organic & Natural / Processing Badges -->
+                    <div id="pf-quality-badges" class="flex flex-wrap gap-1.5"></div>
+
+                    <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
+                        <div class="bg-slate-950 rounded-xl py-1.5">
+                            <span class="text-emerald-400 font-bold" id="scan-prod-p">0g</span>
+                            <span class="text-slate-500 block text-[10px]">Protein</span>
+                        </div>
+                        <div class="bg-slate-950 rounded-xl py-1.5">
+                            <span class="text-amber-400 font-bold" id="scan-prod-c">0g</span>
+                            <span class="text-slate-500 block text-[10px]">Carbs</span>
+                        </div>
+                        <div class="bg-slate-950 rounded-xl py-1.5">
+                            <span class="text-rose-400 font-bold" id="scan-prod-f">0g</span>
+                            <span class="text-slate-500 block text-[10px]">Fat</span>
+                        </div>
+                    </div>
+                    <button onclick="addScannedProductToLog()" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition">
+                        Add to Today's Log
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: MANUAL FOOD ENTRY                   -->
+    <!-- ========================================== -->
+    <div id="manual-food-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+        <div class="w-full max-w-sm glass-card rounded-3xl p-5 border border-slate-700/80 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Log Meal Manually</h3>
+                <button onclick="closeManualFoodModal()" class="p-1.5 rounded-xl bg-slate-800 text-slate-300">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <form id="manual-food-form" onsubmit="addManualFood(event)" class="space-y-3">
+                <div>
+                    <label class="text-[11px] text-slate-400 font-medium block mb-1">Food Name</label>
+                    <input id="mf-name" type="text" required placeholder="e.g. Grilled Chicken Rice Bowl" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-[11px] text-slate-400 font-medium block mb-1">Meal Type</label>
+                        <select id="mf-type" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500">
+                            <option value="Breakfast">Breakfast</option>
+                            <option value="Lunch">Lunch</option>
+                            <option value="Dinner">Dinner</option>
+                            <option value="Snack">Snack</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[11px] text-indigo-400 font-medium block mb-1">Calories (kcal)</label>
+                        <input id="mf-cal" type="number" required min="0" placeholder="450" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="text-[11px] text-emerald-400 font-medium block mb-1">Protein (g)</label>
+                        <input id="mf-p" type="number" required min="0" placeholder="35" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                    </div>
+                    <div>
+                        <label class="text-[11px] text-amber-400 font-medium block mb-1">Carbs (g)</label>
+                        <input id="mf-c" type="number" required min="0" placeholder="45" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                    </div>
+                    <div>
+                        <label class="text-[11px] text-rose-400 font-medium block mb-1">Fat (g)</label>
+                        <input id="mf-f" type="number" required min="0" placeholder="12" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                    </div>
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition">
+                    Save Meal
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: WORKOUT LOGGER                      -->
+    <!-- ========================================== -->
+    <div id="workout-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+        <div class="w-full max-w-sm glass-card rounded-3xl p-5 border border-slate-700/80 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Log Workout</h3>
+                <button onclick="closeWorkoutModal()" class="p-1.5 rounded-xl bg-slate-800 text-slate-300">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <form id="workout-form" onsubmit="addWorkout(event)" class="space-y-3">
+                <div>
+                    <label class="text-[11px] text-slate-400 font-medium block mb-1">Workout Name</label>
+                    <input id="wo-name" type="text" required placeholder="e.g. Upper Body Strength" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="text-[11px] text-slate-400 font-medium block mb-1">Type</label>
+                        <select id="wo-category" class="w-full px-2.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                            <option value="Strength">Strength</option>
+                            <option value="Cardio">Cardio</option>
+                            <option value="HIIT">HIIT</option>
+                            <option value="Mobility">Mobility</option>
+                            <option value="Sports">Sports</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[11px] text-slate-400 font-medium block mb-1">Min</label>
+                        <input id="wo-duration" type="number" required min="1" placeholder="45" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                    </div>
+                    <div>
+                        <label class="text-[11px] text-emerald-400 font-medium block mb-1">Kcal</label>
+                        <input id="wo-calories" type="number" required min="0" placeholder="320" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                    </div>
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition">
+                    Add Workout
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: APPLE HEALTH SYNC & QUICK UPDATE    -->
+    <!-- ========================================== -->
+    <div id="health-update-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+        <div class="w-full max-w-sm glass-card rounded-3xl p-5 border border-slate-700/80 space-y-4 max-h-[90vh] overflow-y-auto no-scrollbar">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Apple Health Sync</h3>
+                <button onclick="closeHealthUpdateModal()" class="p-1.5 rounded-xl bg-slate-800 text-slate-300">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- One-Tap Clipboard Sync Button -->
+            <button onclick="pasteFromAppleHealth(true)" class="w-full py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
+                <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+                Paste from Apple Health Clipboard
+            </button>
+
+            <!-- Manual Shortcut Text Input -->
+            <div class="p-3 rounded-2xl bg-slate-900/90 border border-emerald-500/25 space-y-2">
+                <label for="hu-shortcut-text" class="text-[11px] text-emerald-300 font-semibold block">Paste Shortcut Text Here</label>
+                <div class="flex gap-2">
+                    <input id="hu-shortcut-text" type="text" placeholder="Steps: 8420 | Active Cal: 512" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                    <button onclick="applyShortcutTextFromModal()" class="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition active:scale-95">
+                        Apply
+                    </button>
+                </div>
+                <p class="text-[10px] text-slate-400">Example: <span class="text-slate-200 font-mono">Steps: 8420 | Active Cal: 512</span></p>
+            </div>
+
+            <!-- Manual Metrics Override -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="text-[11px] text-sky-400 font-medium block mb-1">Steps</label>
+                    <input id="hu-steps" type="number" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                </div>
+                <div>
+                    <label class="text-[11px] text-emerald-400 font-medium block mb-1">Active Energy (kcal)</label>
+                    <input id="hu-energy" type="number" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                </div>
+                <div>
+                    <label class="text-[11px] text-rose-400 font-medium block mb-1">Avg Heart Rate (bpm)</label>
+                    <input id="hu-hr" type="number" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                </div>
+                <div>
+                    <label class="text-[11px] text-indigo-400 font-medium block mb-1">Sleep (e.g. 7h 30m)</label>
+                    <input id="hu-sleep" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                </div>
+            </div>
+            <button onclick="saveHealthUpdate()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-bold transition">
+                Save Manual Metrics
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: PROFILE, GOALS & GEMINI API KEY     -->
+    <!-- ========================================== -->
+    <div id="profile-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+        <div class="w-full max-w-sm glass-card rounded-3xl p-5 border border-slate-700/80 space-y-4 max-h-[90vh] overflow-y-auto no-scrollbar">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Profile, Goals & AI Key</h3>
+                <button onclick="closeProfileModal()" class="p-1.5 rounded-xl bg-slate-800 text-slate-300">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="text-[11px] text-slate-400 font-medium block mb-1">Name</label>
+                    <input id="prof-name" type="text" placeholder="Alex" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                </div>
+                <div>
+                    <label class="text-[11px] text-slate-400 font-medium block mb-1">Age</label>
+                    <input id="prof-age" type="number" placeholder="28" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                </div>
+                <div>
+                    <label class="text-[11px] text-slate-400 font-medium block mb-1">Weight</label>
+                    <input id="prof-weight" type="text" placeholder="180 lbs" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                </div>
+                <div>
+                    <label class="text-[11px] text-slate-400 font-medium block mb-1">Height</label>
+                    <input id="prof-height" type="text" placeholder="5'10&quot;" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                </div>
+            </div>
+
+            <div>
+                <label class="text-[11px] text-slate-400 font-medium block mb-1">Primary Goal</label>
+                <select id="prof-goal" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                    <option value="Fat Loss">Fat Loss</option>
+                    <option value="Muscle Gain">Muscle Gain</option>
+                    <option value="Recomposition">Recomposition</option>
+                    <option value="Endurance">Endurance</option>
+                    <option value="Maintenance">Maintenance</option>
+                </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-1 border-t border-slate-800">
+                <div>
+                    <label class="text-[11px] text-indigo-400 font-medium block mb-1">Daily Calories</label>
+                    <input id="set-cal" type="number" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                </div>
+                <div>
+                    <label class="text-[11px] text-emerald-400 font-medium block mb-1">Protein (g)</label>
+                    <input id="set-p" type="number" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                </div>
+                <div>
+                    <label class="text-[11px] text-amber-400 font-medium block mb-1">Carbs (g)</label>
+                    <input id="set-c" type="number" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                </div>
+                <div>
+                    <label class="text-[11px] text-rose-400 font-medium block mb-1">Fat (g)</label>
+                    <input id="set-f" type="number" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+                </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-800 space-y-1.5">
+                <label class="text-[11px] text-slate-300 font-semibold block">Optional Gemini API Key (gemini-2.5-flash)</label>
+                <input id="set-api-key" type="password" placeholder="AIza..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500">
+                <p class="text-[10px] text-slate-500">Stored locally on your device. Leave blank to use the built-in smart local AI Coach.</p>
+            </div>
+
+            <button onclick="saveProfileAndGoals()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition">
+                Save Profile & Goals
+            </button>
+
+            <!-- Two-Step Safe Reset -->
+            <div class="pt-2 border-t border-slate-800">
+                <button id="reset-trigger-btn" onclick="showResetConfirm()" class="w-full py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-bold transition">
+                    Reset All Data
+                </button>
+                <div id="reset-confirm-box" class="hidden space-y-2 mt-2 p-3 rounded-xl bg-rose-950/40 border border-rose-500/40">
+                    <p class="text-[11px] text-rose-200 text-center font-medium">Erase all meals, workouts, fasts & profile?</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="hideResetConfirm()" class="py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs font-semibold">Cancel</button>
+                        <button onclick="confirmResetAllData()" class="py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Yes, Reset</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TOAST NOTIFICATION CONTAINER               -->
+    <!-- ========================================== -->
+    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-[60] w-[90%] max-w-sm pointer-events-none space-y-2"></div>
+
+    <!-- ========================================== -->
+    <!-- APPLICATION JAVASCRIPT                     -->
+    <!-- ========================================== -->
+    <script>
+        const STORAGE_KEY = 'pulsefit_app_state_v6';
+        const BARCODE_CACHE_KEY = 'pulsefit_barcode_cache_v2';
+        const barcodeMissCache = new Set();
+
+        const DEFAULT_STATE = {
+            goals: { calories: 2200, protein: 165, carbs: 220, fat: 70 },
+            apiKey: '',
+            meals: [],
+            workouts: [],
+            healthApp: {
+                steps: 6842,
+                activeEnergy: 420,
+                avgHR: 68,
+                sleep: '7h 25m',
+                lastSynced: new Date().toISOString()
+            },
+            fasting: {
+                isActive: false,
+                startTime: null,
+                goalHours: 16,
+                protocolName: '16:8',
+                history: []
+            },
+            profile: {
+                name: 'Athlete',
+                age: '28',
+                height: '5\'10"',
+                weight: '180 lbs',
+                goal: 'Recomposition'
+            },
+            chat: [
+                {
+                    role: 'assistant',
+                    text: 'Welcome to **PulseFit Coach**! I read your live calories, macros, workouts, Apple Health steps, and fasting timer.\n\nTap a quick prompt above or ask me anything about your training, nutrition, or recovery.'
+                }
+            ]
+        };
+
+        let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        let lastScannedProduct = null;
+        let fastingTicker = null;
+
+        // ZBar Live Scanner State
+        let activeMediaStream = null;
+        let activeVideoTrack = null;
+        let isTorchOn = false;
+        let isScanningLoopActive = false;
+        let scanRafId = null;
+        let lastScanTimestamp = 0;
+        let isFrameDecoding = false;
+        const offscreenCanvas = document.createElement('canvas');
+        const offscreenCtx = offscreenCanvas.getContext('2d', { willReadFrequently: true });
+
+        const VALID_BARCODE_TYPES = new Set([
+            'ZBAR_EAN13', 'ZBAR_EAN8', 'ZBAR_UPCA', 'ZBAR_UPCE',
+            'ZBAR_CODE128', 'ZBAR_CODE39', 'ZBAR_I25', 'ZBAR_ISBN10', 'ZBAR_ISBN13', 'ZBAR_CODABAR'
+        ]);
+
+        // ==========================================
+        // 1. PERSISTENCE & UTILITIES
+        // ==========================================
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    state = {
+                        ...DEFAULT_STATE,
+                        ...parsed,
+                        goals: { ...DEFAULT_STATE.goals, ...(parsed.goals || {}) },
+                        healthApp: { ...DEFAULT_STATE.healthApp, ...(parsed.healthApp || {}) },
+                        fasting: { ...DEFAULT_STATE.fasting, ...(parsed.fasting || {}) },
+                        profile: { ...DEFAULT_STATE.profile, ...(parsed.profile || {}) }
+                    };
+                }
+            } catch (err) {
+                console.warn('Could not load saved state:', err);
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (err) {
+                console.warn('Could not save state:', err);
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-500/95 text-slate-950 border-emerald-300',
+                warning: 'bg-amber-500/95 text-slate-950 border-amber-300',
+                error: 'bg-rose-500/95 text-white border-rose-300',
+                info: 'bg-slate-800/95 text-white border-slate-600'
+            };
+            const el = document.createElement('div');
+            el.className = `px-4 py-2.5 rounded-2xl border text-xs font-bold shadow-xl backdrop-blur-md text-center transition-all duration-300 ${colors[type] || colors.info}`;
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(-8px)';
+                setTimeout(() => el.remove(), 300);
+            }, 2800);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        // ==========================================
+        // 2. NAVIGATION
+        // ==========================================
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+            const target = document.getElementById(`tab-${tabName}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const active = btn.dataset.tab === tabName;
+                btn.classList.toggle('text-indigo-400', active);
+                btn.classList.toggle('text-slate-400', !active);
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ==========================================
+        // 3. CALCULATIONS & RENDERERS
+        // ==========================================
+        function getDailyTotals() {
+            const eaten = state.meals.reduce((a, m) => a + (Number(m.calories) || 0), 0);
+            const protein = state.meals.reduce((a, m) => a + (Number(m.protein) || 0), 0);
+            const carbs = state.meals.reduce((a, m) => a + (Number(m.carbs) || 0), 0);
+            const fat = state.meals.reduce((a, m) => a + (Number(m.fat) || 0), 0);
+            const workoutCal = state.workouts.reduce((a, w) => a + (Number(w.calories) || 0), 0);
+            const burned = Math.max(workoutCal, Number(state.healthApp.activeEnergy) || 0);
+            return { eaten, protein, carbs, fat, workoutCal, burned };
+        }
+
+        function renderQualityBadgesHtml(badges) {
+            if (!Array.isArray(badges) || badges.length === 0) return '';
+            const toneMap = {
+                emerald: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+                amber: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+                rose: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+                slate: 'bg-slate-700/60 text-slate-300 border-slate-600/50'
+            };
+            return badges.map(b => {
+                const cls = toneMap[b.tone] || toneMap.slate;
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${cls}">${escapeHtml(b.label)}</span>`;
+            }).join('');
+        }
+
+        function buildQualityBadges(product) {
+            const labelTags = Array.isArray(product.labels_tags)
+                ? product.labels_tags.map(t => String(t).toLowerCase())
+                : [];
+            const labelStr = String(product.labels || '').toLowerCase();
+            const isOrganic =
+                labelTags.some(t => t.includes('organic') || t.includes('bio') || t.includes('usda-organic')) ||
+                /\b(organic|usda organic|certified organic)\b/.test(labelStr);
+
+            const nova = Number(product.nova_group) || 0;
+            const additives =
+                typeof product.additives_n === 'number'
+                    ? product.additives_n
+                    : (Array.isArray(product.additives_tags) ? product.additives_tags.length : null);
+
+            const badges = [];
+            if (isOrganic) {
+                badges.push({ label: 'Organic', tone: 'emerald' });
+            } else {
+                badges.push({ label: 'Not Listed Organic', tone: 'slate' });
+            }
+
+            if (nova === 1 || nova === 2) {
+                const txt = !additives ? 'Natural / Whole Food' : 'Minimally Processed';
+                badges.push({ label: txt, tone: 'emerald' });
+            } else if (nova === 3) {
+                badges.push({ label: 'Moderately Processed', tone: 'amber' });
+            } else if (nova === 4) {
+                badges.push({ label: 'Ultra-Processed', tone: 'rose' });
+            } else if (additives === 0) {
+                badges.push({ label: 'No Additives Listed', tone: 'emerald' });
+            } else {
+                badges.push({ label: 'Processing: Unknown', tone: 'slate' });
+            }
+
+            if (additives !== null && additives > 0) {
+                badges.push({ label: `${additives} Additive${additives === 1 ? '' : 's'}`, tone: 'amber' });
+            }
+            return badges;
+        }
+
+        function renderDashboard() {
+            const t = getDailyTotals();
+            const g = state.goals;
+            const remaining = g.calories - t.eaten;
+
+            document.getElementById('dash-cal-eaten').textContent = t.eaten.toLocaleString();
+            document.getElementById('dash-cal-goal').textContent = g.calories.toLocaleString();
+            document.getElementById('dash-cal-remaining').textContent = Math.abs(remaining).toLocaleString();
+            document.getElementById('dash-cal-remaining-label').textContent = remaining >= 0 ? 'Remaining' : 'Over Goal';
+            document.getElementById('dash-cal-burned').textContent = `${t.burned.toLocaleString()} kcal`;
+            document.getElementById('dash-cal-net').textContent = `${(t.eaten - t.burned).toLocaleString()} kcal`;
+
+            const badge = document.getElementById('dash-cal-badge');
+            if (remaining < 0) {
+                badge.textContent = 'Over Target';
+                badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30';
+            } else {
+                badge.textContent = 'On Track';
+                badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30';
+            }
+
+            const circumference = 314.16;
+            const pct = Math.min(1, Math.max(0, t.eaten / Math.max(1, g.calories)));
+            document.getElementById('calorie-ring-progress').style.strokeDashoffset = (circumference * (1 - pct)).toFixed(2);
+
+            document.getElementById('dash-protein-text').textContent = `${t.protein}/${g.protein}g`;
+            document.getElementById('dash-carbs-text').textContent = `${t.carbs}/${g.carbs}g`;
+            document.getElementById('dash-fat-text').textContent = `${t.fat}/${g.fat}g`;
+
+            document.getElementById('dash-protein-bar').style.width = `${Math.min(100, (t.protein / Math.max(1, g.protein)) * 100)}%`;
+            document.getElementById('dash-carbs-bar').style.width = `${Math.min(100, (t.carbs / Math.max(1, g.carbs)) * 100)}%`;
+            document.getElementById('dash-fat-bar').style.width = `${Math.min(100, (t.fat / Math.max(1, g.fat)) * 100)}%`;
+
+            document.getElementById('dash-banner-steps').textContent = Number(state.healthApp.steps).toLocaleString();
+            document.getElementById('dash-banner-energy').textContent = `${Number(state.healthApp.activeEnergy).toLocaleString()} kcal`;
+
+            document.getElementById('home-meals-count').textContent = `${state.meals.length} logged`;
+            document.getElementById('home-meals-latest').textContent = state.meals[0] ? state.meals[0].name : 'Tap to log food';
+            document.getElementById('home-workouts-count').textContent = `${state.workouts.length} sessions`;
+            document.getElementById('home-workouts-latest').textContent = state.workouts[0] ? state.workouts[0].name : 'Tap to log workout';
+
+            const syncDate = new Date(state.healthApp.lastSynced);
+            const syncLabel = `Synced ${syncDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+            document.getElementById('last-synced-text').textContent = syncLabel;
+            document.getElementById('workout-last-synced').textContent = syncLabel;
+        }
+
+        function renderNutrition() {
+            const t = getDailyTotals();
+            document.getElementById('nut-total-cal').textContent = `${t.eaten.toLocaleString()} kcal`;
+            document.getElementById('nut-total-p').textContent = `${t.protein}g`;
+            document.getElementById('nut-total-c').textContent = `${t.carbs}g`;
+            document.getElementById('nut-total-f').textContent = `${t.fat}g`;
+            document.getElementById('meal-count-badge').textContent = `${state.meals.length} items`;
+
+            const list = document.getElementById('meals-list');
+            if (state.meals.length === 0) {
+                list.innerHTML = `<div class="glass-card rounded-2xl p-6 text-center text-xs text-slate-400">No meals logged yet today. Tap Scan Barcode or Log Meal above!</div>`;
+                return;
+            }
+
+            list.innerHTML = state.meals.map(m => `
+                <div class="glass-card rounded-2xl p-3.5 flex items-start justify-between gap-3">
+                    <div class="min-w-0 space-y-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-slate-800 text-indigo-300 shrink-0">${escapeHtml(m.type)}</span>
+                            <p class="text-sm font-bold text-white truncate">${escapeHtml(m.name)}</p>
+                        </div>
+                        ${m.badges && m.badges.length ? `<div class="flex flex-wrap gap-1">${renderQualityBadgesHtml(m.badges)}</div>` : ''}
+                        <div class="flex items-center gap-2.5 text-[11px]">
+                            <span class="font-bold text-slate-200">${m.calories} kcal</span>
+                            <span class="text-emerald-400 font-medium">P ${m.protein}g</span>
+                            <span class="text-amber-400 font-medium">C ${m.carbs}g</span>
+                            <span class="text-rose-400 font-medium">F ${m.fat}g</span>
+                        </div>
+                    </div>
+                    <button onclick="deleteMeal(${m.id})" aria-label="Delete meal" class="p-2 rounded-xl bg-slate-800/80 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition shrink-0">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function renderWorkouts() {
+            document.getElementById('health-steps').textContent = Number(state.healthApp.steps).toLocaleString();
+            document.getElementById('health-energy').textContent = `${Number(state.healthApp.activeEnergy).toLocaleString()} kcal`;
+            document.getElementById('health-hr').textContent = `${state.healthApp.avgHR} bpm`;
+            document.getElementById('health-sleep').textContent = state.healthApp.sleep;
+            document.getElementById('workout-count-badge').textContent = `${state.workouts.length} sessions`;
+
+            const list = document.getElementById('workouts-list');
+            if (state.workouts.length === 0) {
+                list.innerHTML = `<div class="glass-card rounded-2xl p-6 text-center text-xs text-slate-400">No workouts logged today. Tap Log New Workout above!</div>`;
+                return;
+            }
+
+            list.innerHTML = state.workouts.map(w => `
+                <div class="glass-card rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300">${escapeHtml(w.category)}</span>
+                            <p class="text-sm font-bold text-white truncate">${escapeHtml(w.name)}</p>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">${w.duration} min • <span class="text-emerald-400 font-semibold">${w.calories} kcal burned</span></p>
+                    </div>
+                    <button onclick="deleteWorkout(${w.id})" aria-label="Delete workout" class="p-2 rounded-xl bg-slate-800/80 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition shrink-0">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function getFastingStage(hours) {
+            if (hours < 4) return 'Digestion';
+            if (hours < 12) return 'Blood Sugar Drop';
+            if (hours < 18) return 'Fat Burning';
+            return 'Ketosis / Autophagy';
+        }
+
+        function renderFasting() {
+            const f = state.fasting;
+            document.getElementById('fast-protocol-label').textContent = `${f.protocolName} (${f.goalHours}h)`;
+
+            document.querySelectorAll('.fast-pill').forEach(btn => {
+                const active = btn.dataset.proto === f.protocolName;
+                btn.className = `fast-pill py-2 rounded-xl text-xs font-bold border transition ${
+                    active ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
+                }`;
+            });
+
+            const mainBtn = document.getElementById('fast-main-btn');
+            const dashBtn = document.getElementById('dash-fast-btn');
+
+            if (f.isActive && f.startTime) {
+                mainBtn.textContent = 'End Fast';
+                mainBtn.className = 'w-full py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-extrabold shadow-lg shadow-rose-500/25 transition active:scale-[0.98]';
+                dashBtn.textContent = 'End';
+                dashBtn.className = 'px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition active:scale-95 shrink-0';
+
+                const startDt = new Date(f.startTime);
+                const endDt = new Date(f.startTime + f.goalHours * 3600000);
+                document.getElementById('fast-start-label').textContent = startDt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                document.getElementById('fast-end-label').textContent = endDt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                updateFastingTick();
+            } else {
+                mainBtn.textContent = `Start ${f.protocolName} Fast`;
+                mainBtn.className = 'w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-extrabold shadow-lg shadow-indigo-500/25 transition active:scale-[0.98]';
+                dashBtn.textContent = 'Start';
+                dashBtn.className = 'px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition active:scale-95 shrink-0';
+
+                document.getElementById('fast-elapsed-display').textContent = '00:00:00';
+                document.getElementById('fast-percent-display').textContent = `0% of ${f.goalHours}h`;
+                document.getElementById('fast-remaining-display').textContent = `${f.goalHours}h 0m remaining`;
+                document.getElementById('fast-stage-badge').textContent = 'Digestion';
+                document.getElementById('fast-start-label').textContent = '--';
+                document.getElementById('fast-end-label').textContent = '--';
+                document.getElementById('fast-ring-progress').style.strokeDashoffset = '427.26';
+
+                document.getElementById('dash-fast-stage').textContent = 'Inactive';
+                document.getElementById('dash-fast-timer').textContent = `Ready to start ${f.protocolName}`;
+            }
+
+            const hist = document.getElementById('fast-history-list');
+            if (!f.history || f.history.length === 0) {
+                hist.innerHTML = `<div class="glass-card rounded-2xl p-4 text-center text-xs text-slate-400">No completed fasts yet.</div>`;
+            } else {
+                hist.innerHTML = f.history.slice(0, 8).map(h => `
+                    <div class="glass-card rounded-2xl p-3 flex items-center justify-between text-xs">
+                        <div>
+                            <p class="font-bold text-white">${escapeHtml(h.protocol)} Fast</p>
+                            <p class="text-[11px] text-slate-400">${escapeHtml(h.date)}</p>
+                        </div>
+                        <span class="font-mono font-bold text-emerald-400">${escapeHtml(h.duration)}</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function updateFastingTick() {
+            const f = state.fasting;
+            if (!f.isActive || !f.startTime) return;
+            const elapsedMs = Math.max(0, Date.now() - f.startTime);
+            const totalGoalMs = f.goalHours * 3600 * 1000;
+            const elapsedSec = Math.floor(elapsedMs / 1000);
+            const hrs = Math.floor(elapsedSec / 3600);
+            const mins = Math.floor((elapsedSec % 3600) / 60);
+            const secs = elapsedSec % 60;
+            const formatted = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+            const pct = Math.min(100, Math.round((elapsedMs / totalGoalMs) * 100));
+            const remMs = Math.max(0, totalGoalMs - elapsedMs);
+            const remHrs = Math.floor(remMs / 3600000);
+            const remMins = Math.floor((remMs % 3600000) / 60000);
+            const stage = getFastingStage(elapsedMs / 3600000);
+
+            document.getElementById('fast-elapsed-display').textContent = formatted;
+            document.getElementById('fast-percent-display').textContent = `${pct}% of ${f.goalHours}h`;
+            document.getElementById('fast-remaining-display').textContent = remMs > 0 ? `${remHrs}h ${remMins}m remaining` : 'Goal Reached!';
+            document.getElementById('fast-stage-badge').textContent = stage;
+            document.getElementById('fast-ring-progress').style.strokeDashoffset = (427.26 * (1 - pct / 100)).toFixed(2);
+
+            document.getElementById('dash-fast-stage').textContent = stage;
+            document.getElementById('dash-fast-timer').textContent = `${formatted} (${pct}%)`;
+        }
+
+        function renderProfile() {
+            const p = state.profile;
+            document.getElementById('coach-profile-name').textContent = p.name ? `${p.name}'s Profile` : 'Individual Profile';
+            document.getElementById('profile-summary-line').textContent = `${p.goal} • ${state.goals.calories} kcal • ${p.weight || 'Set weight'}`;
+            document.getElementById('coach-engine-label').textContent = state.apiKey
+                ? 'Gemini 2.5 Flash Connected (Live Data)'
+                : 'Smart Local Coach (Live Data)';
+        }
+
+        function renderChat() {
+            const box = document.getElementById('coach-messages');
+            box.innerHTML = state.chat.map(msg => {
+                const isUser = msg.role === 'user';
+                return `
+                    <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
+                        <div class="max-w-[88%] rounded-2xl px-4 py-3 text-xs leading-relaxed ${
+                            isUser
+                                ? 'bg-indigo-600 text-white rounded-br-md'
+                                : 'glass-card text-slate-200 border border-slate-800 rounded-bl-md space-y-2'
+                        }">
+                            ${formatCoachMarkdown(msg.text)}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function formatCoachMarkdown(text) {
+            return escapeHtml(text)
+                .replace(/\*\*(.*?)\*\*/g, '<strong class="text-white font-bold">$1</strong>')
+                .replace(/^- (.*)$/gm, '<div class="flex gap-1.5"><span class="text-indigo-400">•</span><span>$1</span></div>')
+                .replace(/\n\n/g, '<div class="h-2"></div>')
+                .replace(/\n/g, '<br>');
+        }
+
+        function renderAll() {
+            renderDashboard();
+            renderNutrition();
+            renderWorkouts();
+            renderFasting();
+            renderProfile();
+            renderChat();
+        }
+
+        // ==========================================
+        // 4. MANUAL FOOD & WORKOUT MODALS
+        // ==========================================
+        function openManualFoodModal() {
+            const modal = document.getElementById('manual-food-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('mf-name')?.focus(), 100);
+        }
+
+        function closeManualFoodModal() {
+            const modal = document.getElementById('manual-food-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function addManualFood(e) {
+            e.preventDefault();
+            const meal = {
+                id: Date.now(),
+                name: document.getElementById('mf-name').value.trim(),
+                type: document.getElementById('mf-type').value,
+                calories: Math.round(Number(document.getElementById('mf-cal').value) || 0),
+                protein: Math.round(Number(document.getElementById('mf-p').value) || 0),
+                carbs: Math.round(Number(document.getElementById('mf-c').value) || 0),
+                fat: Math.round(Number(document.getElementById('mf-f').value) || 0),
+                badges: []
+            };
+            state.meals.unshift(meal);
+            saveState();
+            renderAll();
+            document.getElementById('manual-food-form').reset();
+            closeManualFoodModal();
+            showToast(`Added ${meal.name} (${meal.calories} kcal)`, 'success');
+        }
+
+        function deleteMeal(id) {
+            state.meals = state.meals.filter(m => m.id !== id);
+            saveState();
+            renderAll();
+            showToast('Meal removed', 'info');
+        }
+
+        function openWorkoutModal() {
+            const modal = document.getElementById('workout-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('wo-name')?.focus(), 100);
+        }
+
+        function closeWorkoutModal() {
+            const modal = document.getElementById('workout-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function addWorkout(e) {
+            e.preventDefault();
+            const wo = {
+                id: Date.now(),
+                name: document.getElementById('wo-name').value.trim(),
+                duration: Math.max(1, Math.round(Number(document.getElementById('wo-duration').value) || 30)),
+                calories: Math.max(0, Math.round(Number(document.getElementById('wo-calories').value) || 0)),
+                category: document.getElementById('wo-category').value
+            };
+            state.workouts.unshift(wo);
+            saveState();
+            renderAll();
+            document.getElementById('workout-form').reset();
+            closeWorkoutModal();
+            showToast(`Logged ${wo.name}`, 'success');
+        }
+
+        function deleteWorkout(id) {
+            state.workouts = state.workouts.filter(w => w.id !== id);
+            saveState();
+            renderAll();
+            showToast('Workout removed', 'info');
+        }
+
+        // ==========================================
+        // 5. ZBAR WEBASSEMBLY BARCODE SCANNER
+        // ==========================================
+        function setScannerStatus(text, badgeText = null, showRetry = false) {
+            const statusEl = document.getElementById('scanner-status-text');
+            const badgeEl = document.getElementById('zbar-engine-badge');
+            const retryBtn = document.getElementById('retry-live-btn');
+            if (statusEl) statusEl.textContent = text;
+            if (badgeText && badgeEl) badgeEl.textContent = badgeText;
+            if (retryBtn) retryBtn.classList.toggle('hidden', !showRetry);
+        }
+
+        function clearOverlayCanvas() {
+            const overlay = document.getElementById('scanner-overlay');
+            if (!overlay) return;
+            const ctx = overlay.getContext('2d');
+            ctx.clearRect(0, 0, overlay.width, overlay.height);
+        }
+
+        function drawDetectionPolygon(points, srcWidth, srcHeight) {
+            const overlay = document.getElementById('scanner-overlay');
+            const video = document.getElementById('scanner-video');
+            if (!overlay || !video || !points || points.length < 2) return;
+
+            const rect = overlay.getBoundingClientRect();
+            overlay.width = rect.width || 360;
+            overlay.height = rect.height || 224;
+            const ctx = overlay.getContext('2d');
+            ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+            const scale = Math.max(overlay.width / srcWidth, overlay.height / srcHeight);
+            const offsetX = (overlay.width - srcWidth * scale) / 2;
+            const offsetY = (overlay.height - srcHeight * scale) / 2;
+
+            ctx.beginPath();
+            points.forEach((pt, idx) => {
+                const x = pt.x * scale + offsetX;
+                const y = pt.y * scale + offsetY;
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.closePath();
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#10b981';
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        function openScannerModal() {
+            const modal = document.getElementById('scanner-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('scan-result-card').classList.add('hidden');
+            document.getElementById('manual-barcode-input').value = '';
+            lastScannedProduct = null;
+            clearOverlayCanvas();
+            startLiveScanner();
+        }
+
+        function stopCameraCleanly() {
+            isScanningLoopActive = false;
+            if (scanRafId) {
+                cancelAnimationFrame(scanRafId);
+                scanRafId = null;
+            }
+            if (activeMediaStream) {
+                activeMediaStream.getTracks().forEach(track => {
+                    try { track.stop(); } catch (e) {}
+                });
+                activeMediaStream = null;
+            }
+            activeVideoTrack = null;
+            isTorchOn = false;
+
+            const video = document.getElementById('scanner-video');
+            if (video) {
+                video.pause();
+                video.srcObject = null;
+            }
+            const torchBtn = document.getElementById('torch-toggle-btn');
+            if (torchBtn) {
+                torchBtn.classList.add('hidden');
+                torchBtn.classList.remove('bg-amber-500/20', 'border-amber-400');
+            }
+            const guide = document.getElementById('scanner-guide');
+            if (guide) guide.classList.add('hidden');
+        }
+
+        function closeScannerModal() {
+            stopCameraCleanly();
+            clearOverlayCanvas();
+            const modal = document.getElementById('scanner-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function toggleCameraTorch() {
+            if (!activeVideoTrack) return;
+            try {
+                isTorchOn = !isTorchOn;
+                await activeVideoTrack.applyConstraints({ advanced: [{ torch: isTorchOn }] });
+                const btn = document.getElementById('torch-toggle-btn');
+                if (btn) {
+                    btn.classList.toggle('bg-amber-500/20', isTorchOn);
+                    btn.classList.toggle('border-amber-400', isTorchOn);
+                }
+            } catch (err) {
+                showToast('Flashlight toggle not supported on this camera.', 'warning');
+            }
+        }
+
+        async function startLiveScanner() {
+            stopCameraCleanly();
+            clearOverlayCanvas();
+
+            const video = document.getElementById('scanner-video');
+            const placeholder = document.getElementById('scanner-placeholder');
+            const guide = document.getElementById('scanner-guide');
+
+            if (placeholder) placeholder.classList.remove('hidden');
+            setScannerStatus('Starting rear camera...', 'ZBar WASM Ready', false);
+
+            if (!window.zbarWasm || typeof window.zbarWasm.scanImageData !== 'function') {
+                setScannerStatus('ZBar WASM failed to load. Check internet connection or use manual entry.', 'Engine Unavailable', true);
+                return;
+            }
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                setScannerStatus('Live camera requires HTTPS. Use Scan from Photo or manual entry.', 'Camera Unavailable', true);
+                return;
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: { ideal: 'environment' },
+                        width: { ideal: 1920 },
+                        height: { ideal: 1080 }
+                    },
+                    audio: false
+                });
+
+                activeMediaStream = stream;
+                activeVideoTrack = stream.getVideoTracks()[0] || null;
+
+                if (activeVideoTrack && typeof activeVideoTrack.getCapabilities === 'function') {
+                    const caps = activeVideoTrack.getCapabilities();
+                    if (caps && caps.torch) {
+                        document.getElementById('torch-toggle-btn')?.classList.remove('hidden');
+                    }
+                }
+
+                video.srcObject = stream;
+                video.setAttribute('playsinline', 'true');
+                video.muted = true;
+                await video.play();
+
+                if (placeholder) placeholder.classList.add('hidden');
+                if (guide) guide.classList.remove('hidden');
+                setScannerStatus('Scanning live video for barcodes...', 'Scanning...', false);
+
+                isScanningLoopActive = true;
+                lastScanTimestamp = 0;
+                scanRafId = requestAnimationFrame(liveScanTick);
+            } catch (err) {
+                console.warn('Camera start error:', err);
+                setScannerStatus('Camera access denied or unavailable. Use "Scan from Photo" below.', 'Camera Blocked', true);
+            }
+        }
+
+        async function liveScanTick(timestamp) {
+            if (!isScanningLoopActive) return;
+            scanRafId = requestAnimationFrame(liveScanTick);
+
+            if (isFrameDecoding || timestamp - lastScanTimestamp < 120) return;
+
+            const video = document.getElementById('scanner-video');
+            if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+
+            lastScanTimestamp = timestamp;
+            isFrameDecoding = true;
+
+            try {
+                const maxW = 1000;
+                const scale = video.videoWidth > maxW ? (maxW / video.videoWidth) : 1;
+                const targetW = Math.round(video.videoWidth * scale);
+                const targetH = Math.round(video.videoHeight * scale);
+
+                offscreenCanvas.width = targetW;
+                offscreenCanvas.height = targetH;
+                offscreenCtx.drawImage(video, 0, 0, targetW, targetH);
+
+                const imageData = offscreenCtx.getImageData(0, 0, targetW, targetH);
+                const symbols = await window.zbarWasm.scanImageData(imageData);
+
+                const match = pickValidBarcodeSymbol(symbols);
+                if (match) {
+                    const decoded = match.decode().trim();
+                    const typeClean = (match.typeName || 'BARCODE').replace('ZBAR_', '');
+                    drawDetectionPolygon(match.points, targetW, targetH);
+                    stopCameraCleanly();
+                    document.getElementById('manual-barcode-input').value = decoded;
+                    setScannerStatus(`Detected (${typeClean}): ${decoded}`, 'Barcode Found', true);
+                    lookupBarcode(decoded);
+                }
+            } catch (err) {
+                // Ignore transient frame decode errors
+            } finally {
+                isFrameDecoding = false;
+            }
+        }
+
+        function pickValidBarcodeSymbol(symbols) {
+            if (!Array.isArray(symbols) || symbols.length === 0) return null;
+            for (const sym of symbols) {
+                const typeName = sym.typeName || '';
+                const text = typeof sym.decode === 'function' ? sym.decode().trim() : '';
+                if (text.length >= 6 && (VALID_BARCODE_TYPES.has(typeName) || /^\d{8,14}$/.test(text))) {
+                    return sym;
+                }
+            }
+            return null;
+        }
+
+        // ==========================================
+        // SMART 4-PASS ZBAR PHOTO SCANNER
+        // ==========================================
+        function triggerPhotoScan() {
+            stopCameraCleanly();
+            clearOverlayCanvas();
+            const placeholder = document.getElementById('scanner-placeholder');
+            if (placeholder) placeholder.classList.remove('hidden');
+            document.getElementById('barcode-photo-input').click();
+        }
+
+        async function loadPhotoSource(file) {
+            if (typeof createImageBitmap === 'function') {
+                try {
+                    return await createImageBitmap(file);
+                } catch (e) {}
+            }
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => resolve(img);
+                    img.onerror = reject;
+                    img.src = e.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function drawScaledToCanvas(source, maxEdge, enhanceContrast = false, rotate90 = false, cropBox = null) {
+            const srcW = source.naturalWidth || source.width;
+            const srcH = source.naturalHeight || source.height;
+
+            const sx = cropBox ? Math.round(srcW * cropBox.x) : 0;
+            const sy = cropBox ? Math.round(srcH * cropBox.y) : 0;
+            const sw = cropBox ? Math.round(srcW * cropBox.w) : srcW;
+            const sh = cropBox ? Math.round(srcH * cropBox.h) : srcH;
+
+            const scale = Math.max(sw, sh) > maxEdge ? (maxEdge / Math.max(sw, sh)) : 1;
+            const dw = Math.max(1, Math.round(sw * scale));
+            const dh = Math.max(1, Math.round(sh * scale));
+
+            const c = document.createElement('canvas');
+            c.width = rotate90 ? dh : dw;
+            c.height = rotate90 ? dw : dh;
+            const ctx = c.getContext('2d', { willReadFrequently: true });
+
+            if (rotate90) {
+                ctx.translate(c.width / 2, c.height / 2);
+                ctx.rotate(Math.PI / 2);
+                ctx.drawImage(source, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
+            } else {
+                ctx.drawImage(source, sx, sy, sw, sh, 0, 0, dw, dh);
+            }
+
+            const imgData = ctx.getImageData(0, 0, c.width, c.height);
+
+            if (enhanceContrast) {
+                const d = imgData.data;
+                const factor = 1.65;
+                for (let i = 0; i < d.length; i += 4) {
+                    const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                    const adj = Math.max(0, Math.min(255, (gray - 128) * factor + 128));
+                    d[i] = d[i + 1] = d[i + 2] = adj;
+                }
+            }
+
+            return imgData;
+        }
+
+        async function scanImageDataWithZbar(imgData) {
+            const symbols = await window.zbarWasm.scanImageData(imgData);
+            const match = pickValidBarcodeSymbol(symbols);
+            return match ? match.decode().trim() : null;
+        }
+
+        async function handleBarcodePhotoUpload(event) {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (!file) return;
+
+            if (!window.zbarWasm || typeof window.zbarWasm.scanImageData !== 'function') {
+                showToast('ZBar WASM engine not loaded.', 'error');
+                return;
+            }
+
+            setScannerStatus('Scanning photo (pass 1/4)...', 'Scanning Photo...', false);
+
+            let source = null;
+            try {
+                source = await loadPhotoSource(file);
+
+                // Pass 1: Full frame downscaled to max 1600px
+                let code = await scanImageDataWithZbar(drawScaledToCanvas(source, 1600, false, false, null));
+
+                // Pass 2: Contrast-enhanced grayscale downscaled to max 1000px
+                if (!code) {
+                    setScannerStatus('Scanning photo (pass 2/4 - contrast boost)...', 'Scanning Photo...', false);
+                    code = await scanImageDataWithZbar(drawScaledToCanvas(source, 1000, true, false, null));
+                }
+
+                // Pass 3: High-res center crop and bottom-half crop
+                if (!code) {
+                    setScannerStatus('Scanning photo (pass 3/4 - bottom & center crops)...', 'Scanning Photo...', false);
+                    code = await scanImageDataWithZbar(drawScaledToCanvas(source, 1400, true, false, { x: 0, y: 0.45, w: 1, h: 0.55 }));
+                    if (!code) {
+                        code = await scanImageDataWithZbar(drawScaledToCanvas(source, 1400, true, false, { x: 0.1, y: 0.2, w: 0.8, h: 0.6 }));
+                    }
+                }
+
+                // Pass 4: 90-degree rotated full frame
+                if (!code) {
+                    setScannerStatus('Scanning photo (pass 4/4 - rotated)...', 'Scanning Photo...', false);
+                    code = await scanImageDataWithZbar(drawScaledToCanvas(source, 1200, false, true, null));
+                }
+
+                if (code) {
+                    document.getElementById('manual-barcode-input').value = code;
+                    setScannerStatus(`Detected (PHOTO): ${code}`, 'Barcode Found', true);
+                    lookupBarcode(code);
+                } else {
+                    setScannerStatus('No barcode detected after 4 passes. Try flattening the label or typing the number below.', 'Not Found', true);
+                    showToast('No barcode detected. Try flatter lighting or manual entry.', 'warning');
+                }
+            } catch (err) {
+                console.error('Photo scan error:', err);
+                setScannerStatus('Could not process photo. Try again or enter barcode manually.', 'Photo Error', true);
+                showToast('Could not read photo.', 'error');
+            } finally {
+                if (source && typeof source.close === 'function') {
+                    try { source.close(); } catch (e) {}
+                }
+            }
+        }
+
+        // ==========================================
+        // FAST OPEN FOOD FACTS API V2 LOOKUP + CACHE
+        // ==========================================
+        async function fetchOpenFoodFactsProduct(code) {
+            if (barcodeMissCache.has(code)) return null;
+
+            // 1. Check local cache first (instant repeat scans)
+            let cache = {};
+            try { cache = JSON.parse(localStorage.getItem(BARCODE_CACHE_KEY) || '{}'); } catch (e) {}
+            if (cache[code]) return cache[code];
+
+            // 2. Parallel 12-digit UPC / 13-digit EAN candidate check
+            const candidates = [code];
+            if (/^\d{12}$/.test(code)) candidates.push('0' + code);
+            else if (/^0\d{12}$/.test(code)) candidates.push(code.slice(1));
+
+            const fields = 'code,product_name,product_name_en,brands,nutriments,serving_size,serving_quantity,image_front_small_url,labels_tags,labels,nova_group,additives_n,additives_tags';
+
+            const fetchOne = async (c) => {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 8000);
+                try {
+                    const res = await fetch(
+                        `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(c)}.json?fields=${fields}`,
+                        { signal: controller.signal }
+                    );
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const data = await res.json();
+                    if (data && data.status === 1 && data.product) return data.product;
+                    throw new Error('Not found');
+                } finally {
+                    clearTimeout(timer);
+                }
+            };
+
+            try {
+                const product = await Promise.any(candidates.map(fetchOne));
+                try {
+                    cache[code] = product;
+                    const keys = Object.keys(cache);
+                    if (keys.length > 100) delete cache[keys[0]];
+                    localStorage.setItem(BARCODE_CACHE_KEY, JSON.stringify(cache));
+                } catch (e) {}
+                return product;
+            } catch (e) {
+                candidates.forEach(c => barcodeMissCache.add(c));
+                setTimeout(() => candidates.forEach(c => barcodeMissCache.delete(c)), 15000);
+                return null;
+            }
+        }
+
+        async function lookupBarcode(code) {
+            const cleaned = String(code || '').replace(/\s+/g, '').trim();
+            if (!cleaned) {
+                showToast('Enter or scan a barcode first.', 'warning');
+                return;
+            }
+            setScannerStatus(`Looking up ${cleaned} in Open Food Facts...`, 'Looking up...', true);
+            try {
+                const product = await fetchOpenFoodFactsProduct(cleaned);
+
+                if (product) {
+                    const n = product.nutriments || {};
+                    const prod = {
+                        name: product.product_name || product.product_name_en || 'Scanned Food Item',
+                        brand: product.brands || 'Open Food Facts',
+                        calories: Math.round(n['energy-kcal_serving'] || n['energy-kcal_100g'] || 0),
+                        protein: Math.round(n.proteins_serving || n.proteins_100g || 0),
+                        carbs: Math.round(n.carbohydrates_serving || n.carbohydrates_100g || 0),
+                        fat: Math.round(n.fat_serving || n.fat_100g || 0),
+                        badges: buildQualityBadges(product)
+                    };
+                    displayScannedProduct(prod);
+                    setScannerStatus(`Found: ${prod.name}`, 'Product Found', true);
+                } else {
+                    setScannerStatus(`Barcode ${cleaned} not found in Open Food Facts.`, 'Not in Database', true);
+                    showToast('Product not found. Try manual food entry.', 'warning');
+                }
+            } catch (err) {
+                setScannerStatus('Network error looking up barcode.', 'Network Error', true);
+                showToast('Network error looking up barcode.', 'error');
+            }
+        }
+
+        function loadDemoProduct(key) {
+            const demos = {
+                yogurt: {
+                    name: 'Fage Total 0% Greek Yogurt',
+                    brand: 'Fage • 170g',
+                    calories: 90, protein: 18, carbs: 5, fat: 0,
+                    badges: [{ label: 'Not Listed Organic', tone: 'slate' }, { label: 'Natural / Whole Food', tone: 'emerald' }]
+                },
+                bar: {
+                    name: 'Quest Chocolate Chip Cookie Dough',
+                    brand: 'Quest • 60g',
+                    calories: 190, protein: 21, carbs: 21, fat: 8,
+                    badges: [{ label: 'Not Listed Organic', tone: 'slate' }, { label: 'Ultra-Processed', tone: 'rose' }, { label: '4 Additives', tone: 'amber' }]
+                },
+                water: {
+                    name: 'LaCroix Lime Sparkling Water',
+                    brand: 'LaCroix • 355ml',
+                    calories: 0, protein: 0, carbs: 0, fat: 0,
+                    badges: [{ label: 'Not Listed Organic', tone: 'slate' }, { label: 'Natural / Whole Food', tone: 'emerald' }]
+                },
+                almond: {
+                    name: 'Organic Creamy Almond Butter',
+                    brand: 'Justin\'s • 32g',
+                    calories: 190, protein: 7, carbs: 6, fat: 17,
+                    badges: [{ label: 'Organic', tone: 'emerald' }, { label: 'Natural / Whole Food', tone: 'emerald' }]
+                }
+            };
+            displayScannedProduct(demos[key]);
+            setScannerStatus(`Loaded demo: ${demos[key].name}`, 'Demo Loaded', true);
+        }
+
+        function displayScannedProduct(prod) {
+            lastScannedProduct = prod;
+            document.getElementById('scan-prod-name').textContent = prod.name;
+            document.getElementById('scan-prod-brand').textContent = prod.brand;
+            document.getElementById('scan-prod-cal').textContent = `${prod.calories} kcal`;
+            document.getElementById('scan-prod-p').textContent = `${prod.protein}g`;
+            document.getElementById('scan-prod-c').textContent = `${prod.carbs}g`;
+            document.getElementById('scan-prod-f').textContent = `${prod.fat}g`;
+            document.getElementById('pf-quality-badges').innerHTML = renderQualityBadgesHtml(prod.badges || []);
+            document.getElementById('scan-result-card').classList.remove('hidden');
+        }
+
+        function addScannedProductToLog() {
+            if (!lastScannedProduct) return;
+            state.meals.unshift({
+                id: Date.now(),
+                name: lastScannedProduct.name,
+                type: 'Snack',
+                calories: lastScannedProduct.calories,
+                protein: lastScannedProduct.protein,
+                carbs: lastScannedProduct.carbs,
+                fat: lastScannedProduct.fat,
+                badges: lastScannedProduct.badges || []
+            });
+            saveState();
+            renderAll();
+            closeScannerModal();
+            showToast(`Logged ${lastScannedProduct.name}!`, 'success');
+        }
+
+        // ==========================================
+        // 6. APPLE HEALTH SHORTCUTS SYNC
+        // ==========================================
+        function openHealthUpdateModal(focusShortcutInput = false) {
+            document.getElementById('hu-steps').value = state.healthApp.steps;
+            document.getElementById('hu-energy').value = state.healthApp.activeEnergy;
+            document.getElementById('hu-hr').value = state.healthApp.avgHR;
+            document.getElementById('hu-sleep').value = state.healthApp.sleep;
+            const shortcutInput = document.getElementById('hu-shortcut-text');
+            if (shortcutInput) shortcutInput.value = '';
+            const modal = document.getElementById('health-update-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            if (focusShortcutInput && shortcutInput) {
+                setTimeout(() => shortcutInput.focus(), 120);
+            }
+        }
+
+        function closeHealthUpdateModal() {
+            const modal = document.getElementById('health-update-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function parseAndApplyAppleHealthText(rawText) {
+            if (!rawText || typeof rawText !== 'string') return false;
+            const text = rawText.trim();
+            if (!text) return false;
+
+            const stepsMatch = text.match(/steps?\s*[:=-]?\s*([\d,]+(?:\.\d+)?)/i);
+            const calMatch = text.match(/(?:active\s*(?:cal(?:ories)?|energy)|kcal|cal(?:ories)?)\s*[:=-]?\s*([\d,]+(?:\.\d+)?)/i);
+            const hrMatch = text.match(/(?:avg\s*)?(?:heart\s*rate|hr)\s*[:=-]?\s*([\d,]+(?:\.\d+)?)/i);
+            const sleepMatch = text.match(/sleep\s*[:=-]?\s*([0-9]+\s*h(?:\s*[0-9]+\s*m)?|[0-9]+(?:\.[0-9]+)?\s*h(?:ours?|rs?)?)/i);
+
+            if (!stepsMatch && !calMatch && !hrMatch && !sleepMatch) return false;
+
+            const updatedParts = [];
+            if (stepsMatch) {
+                const val = Math.round(parseFloat(stepsMatch[1].replace(/,/g, '')));
+                if (!isNaN(val)) {
+                    state.healthApp.steps = val;
+                    updatedParts.push(`${val.toLocaleString()} steps`);
+                }
+            }
+            if (calMatch) {
+                const val = Math.round(parseFloat(calMatch[1].replace(/,/g, '')));
+                if (!isNaN(val)) {
+                    state.healthApp.activeEnergy = val;
+                    updatedParts.push(`${val.toLocaleString()} kcal`);
+                }
+            }
+            if (hrMatch) {
+                const val = Math.round(parseFloat(hrMatch[1].replace(/,/g, '')));
+                if (!isNaN(val)) {
+                    state.healthApp.avgHR = val;
+                    updatedParts.push(`${val} bpm`);
+                }
+            }
+            if (sleepMatch) {
+                state.healthApp.sleep = sleepMatch[1].trim();
+                updatedParts.push(state.healthApp.sleep);
+            }
+
+            if (updatedParts.length === 0) return false;
+
+            state.healthApp.lastSynced = new Date().toISOString();
+            saveState();
+            renderAll();
+            showToast(`Synced Apple Health: ${updatedParts.join(' • ')}`, 'success');
+            return true;
+        }
+
+        async function pasteFromAppleHealth(fromModal = false) {
+            try {
+                if (!navigator.clipboard || !navigator.clipboard.readText) {
+                    throw new Error('Clipboard API unavailable');
+                }
+                const clipText = await navigator.clipboard.readText();
+                if (parseAndApplyAppleHealthText(clipText)) {
+                    if (fromModal) closeHealthUpdateModal();
+                } else {
+                    openHealthUpdateModal(true);
+                    showToast('Clipboard did not match Shortcut format — paste below.', 'warning');
+                }
+            } catch (err) {
+                openHealthUpdateModal(true);
+                showToast('Tap the box below and hit Paste to sync Apple Health.', 'info');
+            }
+        }
+
+        function applyShortcutTextFromModal() {
+            const raw = document.getElementById('hu-shortcut-text').value;
+            if (parseAndApplyAppleHealthText(raw)) {
+                closeHealthUpdateModal();
+            } else {
+                showToast('Could not find Steps or Active Cal in text.', 'warning');
+            }
+        }
+
+        function saveHealthUpdate() {
+            state.healthApp.steps = Math.max(0, Math.round(Number(document.getElementById('hu-steps').value) || 0));
+            state.healthApp.activeEnergy = Math.max(0, Math.round(Number(document.getElementById('hu-energy').value) || 0));
+            state.healthApp.avgHR = Math.max(30, Math.round(Number(document.getElementById('hu-hr').value) || 68));
+            state.healthApp.sleep = document.getElementById('hu-sleep').value.trim() || '7h 0m';
+            state.healthApp.lastSynced = new Date().toISOString();
+            saveState();
+            renderAll();
+            closeHealthUpdateModal();
+            showToast('Apple Health metrics updated!', 'success');
+        }
+
+        // ==========================================
+        // 7. FASTING TRACKER
+        // ==========================================
+        function setFastingProtocol(name, hours) {
+            state.fasting.protocolName = name;
+            state.fasting.goalHours = hours;
+            saveState();
+            renderFasting();
+        }
+
+        function toggleFast() {
+            const f = state.fasting;
+            if (!f.isActive) {
+                f.isActive = true;
+                f.startTime = Date.now();
+                showToast(`Started ${f.protocolName} fast!`, 'success');
+            } else {
+                const elapsedMs = Math.max(0, Date.now() - f.startTime);
+                const hrs = Math.floor(elapsedMs / 3600000);
+                const mins = Math.floor((elapsedMs % 3600000) / 60000);
+                f.history.unshift({
+                    protocol: f.protocolName,
+                    duration: `${hrs}h ${mins}m`,
+                    date: new Date().toLocaleDateString([], { month: 'short', day: 'numeric' })
+                });
+                f.isActive = false;
+                f.startTime = null;
+                showToast(`Fast completed (${hrs}h ${mins}m)!`, 'success');
+            }
+            saveState();
+            renderFasting();
+        }
+
+        // ==========================================
+        // 8. PROFILE, GOALS & AI COACH
+        // ==========================================
+        function openProfileModal() {
+            const p = state.profile;
+            document.getElementById('prof-name').value = p.name || '';
+            document.getElementById('prof-age').value = p.age || '';
+            document.getElementById('prof-weight').value = p.weight || '';
+            document.getElementById('prof-height').value = p.height || '';
+            document.getElementById('prof-goal').value = p.goal || 'Recomposition';
+            document.getElementById('set-cal').value = state.goals.calories;
+            document.getElementById('set-p').value = state.goals.protein;
+            document.getElementById('set-c').value = state.goals.carbs;
+            document.getElementById('set-f').value = state.goals.fat;
+            document.getElementById('set-api-key').value = state.apiKey || '';
+            hideResetConfirm();
+            const modal = document.getElementById('profile-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeProfileModal() {
+            const modal = document.getElementById('profile-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveProfileAndGoals() {
+            state.profile = {
+                name: document.getElementById('prof-name').value.trim() || 'Athlete',
+                age: document.getElementById('prof-age').value.trim(),
+                weight: document.getElementById('prof-weight').value.trim(),
+                height: document.getElementById('prof-height').value.trim(),
+                goal: document.getElementById('prof-goal').value
+            };
+            state.goals.calories = Math.max(800, Math.round(Number(document.getElementById('set-cal').value) || 2200));
+            state.goals.protein = Math.max(20, Math.round(Number(document.getElementById('set-p').value) || 165));
+            state.goals.carbs = Math.max(20, Math.round(Number(document.getElementById('set-c').value) || 220));
+            state.goals.fat = Math.max(15, Math.round(Number(document.getElementById('set-f').value) || 70));
+            state.apiKey = document.getElementById('set-api-key').value.trim();
+            saveState();
+            renderAll();
+            closeProfileModal();
+            showToast('Profile & goals saved!', 'success');
+        }
+
+        function showResetConfirm() {
+            document.getElementById('reset-trigger-btn').classList.add('hidden');
+            document.getElementById('reset-confirm-box').classList.remove('hidden');
+        }
+
+        function hideResetConfirm() {
+            document.getElementById('reset-trigger-btn').classList.remove('hidden');
+            document.getElementById('reset-confirm-box').classList.add('hidden');
+        }
+
+        function confirmResetAllData() {
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(BARCODE_CACHE_KEY);
+            state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+            saveState();
+            renderAll();
+            closeProfileModal();
+            showToast('All data reset to defaults', 'info');
+        }
+
+        function clearCoachChat() {
+            state.chat = [DEFAULT_STATE.chat[0]];
+            saveState();
+            renderChat();
+            showToast('Chat cleared', 'info');
+        }
+
+        function sendStarterPrompt(text) {
+            document.getElementById('coach-input').value = text;
+            sendCoachMessage(new Event('submit'));
+        }
+
+        async function sendCoachMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('coach-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            input.value = '';
+            state.chat.push({ role: 'user', text });
+            state.chat.push({ role: 'assistant', text: 'Analyzing your live metrics...' });
+            renderChat();
+
+            const reply = await fetchCoachResponse(text);
+            state.chat[state.chat.length - 1] = { role: 'assistant', text: reply };
+            saveState();
+            renderChat();
+        }
+
+        async function fetchCoachResponse(userPrompt) {
+            const t = getDailyTotals();
+            const p = state.profile;
+            const contextSummary = `User Profile: Name ${p.name}, Age ${p.age}, Height ${p.height}, Weight ${p.weight}, Goal: ${p.goal}.
+Today's Logs: ${t.eaten}/${state.goals.calories} kcal (Protein ${t.protein}/${state.goals.protein}g, Carbs ${t.carbs}/${state.goals.carbs}g, Fat ${t.fat}/${state.goals.fat}g). Steps: ${state.healthApp.steps}, Active Energy: ${state.healthApp.activeEnergy} kcal, Workouts: ${state.workouts.map(w => w.name).join(', ') || 'None yet'}. Fasting: ${state.fasting.isActive ? state.fasting.protocolName + ' active' : 'Not fasting'}.`;
+
+            if (state.apiKey) {
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`;
+                try {
+                    const res = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: `${contextSummary}\n\nUser question: ${userPrompt}` }] }],
+                            systemInstruction: {
+                                parts: [{ text: 'You are PulseFit Coach, an elite certified personal trainer and sports nutritionist. Give concise, encouraging, actionable advice tailored to the user profile and live daily metrics. Use **bold** headings and short bullet points.' }]
+                            }
+                        })
+                    });
+                    if (res.ok) {
+                        const data = await res.json();
+                        const aiText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                        if (aiText) return aiText;
+                    }
+                } catch (err) {
+                    // Fallback to smart local coach
+                }
+            }
+            return generateLocalCoachFallback(userPrompt, t, p);
+        }
+
+        function generateLocalCoachFallback(prompt, t, p) {
+            const q = prompt.toLowerCase();
+            const remCal = Math.max(0, state.goals.calories - t.eaten);
+            const remP = Math.max(0, state.goals.protein - t.protein);
+            const remC = Math.max(0, state.goals.carbs - t.carbs);
+
+            if (q.includes('dinner') || q.includes('protein') || q.includes('meal')) {
+                return `**High-Protein Dinner Ideas (${p.goal})**\nYou have **${remCal} kcal** and **${remP}g protein** remaining today:\n\n- **Grilled Salmon & Quinoa Bowl:** ~520 kcal (42g P, 40g C, 18g F) — rich in omega-3s.\n- **Lean Turkey Taco Skillet:** ~460 kcal (46g P, 38g C, 12g F) — fast, filling, whole-food ingredients.\n- **Herb Chicken Breast + Roasted Sweet Potato:** ~490 kcal (50g P, 45g C, 10g F) — ideal for hitting your protein target.`;
+            }
+            if (q.includes('20-min') || q.includes('workout') || q.includes('train')) {
+                return `**Quick 20-Min Full-Body Circuit**\nComplete **4 rounds** (40s work / 20s rest):\n\n- **Goblet or Bodyweight Squats** — lower body power\n- **Push-Ups (or Incline Push-Ups)** — chest & triceps\n- **Alternating Reverse Lunges** — glutes & stability\n- **Plank Shoulder Taps** — core & shoulders\n- **High-Knee March or Jumping Jacks** — cardio finisher (~180–240 kcal burned)`;
+            }
+            return `**Daily Check-In for ${p.name} (${p.goal})**\n- **Calories:** ${t.eaten} / ${state.goals.calories} kcal (**${remCal} kcal** remaining)\n- **Macros Left:** ${remP}g Protein • ${remC}g Carbs\n- **Activity:** ${Number(state.healthApp.steps).toLocaleString()} steps • ${state.healthApp.activeEnergy} active kcal\n- **Fasting:** ${state.fasting.isActive ? state.fasting.protocolName + ' active' : 'Not currently fasting'}\n\nFocus on prioritizing lean protein in your next meal and staying hydrated!`;
+        }
+
+        // ==========================================
+        // 9. BOOTSTRAP ON WINDOW LOAD
+        // ==========================================
+        window.onload = function () {
+            loadState();
+            const todayStr = new Date().toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+            document.getElementById('header-date').textContent = todayStr;
+            renderAll();
+            lucide.createIcons();
+            fastingTicker = setInterval(updateFastingTick, 1000);
+        };
+    </script>
+</body>
+</html>
